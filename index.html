@@ -209,20 +209,18 @@
 
   /* 読み込み中の画面（走査）：方眼の上を光の線が上から下へなぞる */
   /* 読み込み中＝点の波（真ん中から外へ順に光る。四隅は会社の4色）。2026-12-25 走査から入れ替え。前の走査は index_sousa_2026-12-25.html */
-  .yomi { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; place-content: center; overflow: hidden; background: #14171c; transition: opacity .25s cubic-bezier(0.23,1,0.32,1); }
+  .yomi { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; place-content: center; overflow: hidden; background: var(--bg, #f2f2f7); transition: opacity .25s cubic-bezier(0.23,1,0.32,1); }
   .yomi[hidden] { display: none; }
   .yomi.out { opacity: 0; pointer-events: none; }
-  .yomi-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: min(4vw, 18px); }
-  .yomi-dots i { width: min(2.6vw, 12px); height: min(2.6vw, 12px); border-radius: 50%; background: var(--c, #f2f3f5); animation: nami 1.7s ease-in-out infinite; animation-delay: var(--d); }
-  .yomi p, .yomi-r p { margin: 0; color: #f2f3f5; font-size: 14px; letter-spacing: .2em; opacity: .78; text-align: center; }
-  .yomi p { margin-top: min(9vw, 40px); }
+  .yomi-dots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .yomi-dots i { width: 6px; height: 6px; border-radius: 50%; background: #a9abb3; animation: nami 1.7s ease-in-out infinite; animation-delay: var(--d); }
+  .yomi p, .yomi-r p { margin: 0; color: var(--muted); font-size: 13px; letter-spacing: .04em; text-align: center; }
+  .yomi p { margin-top: 14px; }
   @keyframes nami { 0%, 100% { transform: scale(.4); opacity: .22 } 35% { transform: scale(1.35); opacity: 1 } 70% { transform: scale(.4); opacity: .22 } }
   /* 履歴の読み込み：枠が横長なので、点も横長（13×5）に並べる */
-  .yomi-r { height: 220px; margin: 12px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; place-content: center; background: #14171c; }
+  .yomi-r { height: 96px; margin: 12px; display: grid; place-items: center; place-content: center; background: none; }
   .yomi-r[hidden] { display: none; }
-  .yomi-r .yomi-dots { grid-template-columns: repeat(13, 1fr); gap: 12px; }
-  .yomi-r .yomi-dots i { width: 8px; height: 8px; }
-  .yomi-r p { margin-top: 22px; }
+  .yomi-r p { margin-top: 14px; }
   @media (prefers-reduced-motion: reduce) { .yomi-dots i { animation: none; opacity: .7; } }
   /* 写真 */
   .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 10px; }
@@ -247,7 +245,7 @@
 </head>
 <body>
 <div class="topfill"></div>
-<div class="yomi" id="yomi" role="status"><div class="yomi-dots" data-w="7" data-h="7" aria-hidden="true"></div><p>一覧を読み込んでいます</p></div>
+<div class="yomi" id="yomi" role="status"><div class="yomi-dots" data-w="5" data-h="1" aria-hidden="true"></div><p>一覧を読み込んでいます</p></div>
 <script>
   // 点を並べる。真ん中からの距離で光る順をずらす。真ん中の十字は白、四隅は会社の色（左上=北里 右上=合原 左下=緒方 右下=内田）
   function yomiDots(box) {
@@ -306,7 +304,7 @@
     </div>
   </section>
 
-  <div class="yomi-r" id="yomiRireki" role="status" hidden><div class="yomi-dots" data-w="13" data-h="5" aria-hidden="true"></div><p>履歴を読み込んでいます</p></div>
+  <div class="yomi-r" id="yomiRireki" role="status" hidden><div class="yomi-dots" data-w="5" data-h="1" aria-hidden="true"></div><p>履歴を読み込んでいます</p></div>
   <script>yomiDots(document.querySelector('#yomiRireki .yomi-dots'));</script>
 
   <section id="historyBox" hidden>
@@ -317,7 +315,7 @@
     <div class="count-line num" id="countLine"></div>
     <div class="group" id="list" style="margin-top:10px"></div>
     <div id="photoBox" hidden>
-      <div class="yomi-r" id="yomiPhoto" role="status" style="margin:10px 0 0" hidden><div class="yomi-dots" data-w="13" data-h="5" aria-hidden="true"></div><p>写真を読み込んでいます</p></div>
+      <div class="yomi-r" id="yomiPhoto" role="status" style="margin:10px 0 0" hidden><div class="yomi-dots" data-w="5" data-h="1" aria-hidden="true"></div><p>写真を読み込んでいます</p></div>
       <div class="pmsg" id="photoMsg" hidden></div>
       <div class="pgrid" id="photoGrid"></div>
     </div>
