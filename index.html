@@ -224,6 +224,25 @@
   .yomi-r .yomi-dots i { width: 8px; height: 8px; }
   .yomi-r p { margin-top: 22px; }
   @media (prefers-reduced-motion: reduce) { .yomi-dots i { animation: none; opacity: .7; } }
+  /* 写真 */
+  .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 10px; }
+  .pday { grid-column: 1 / -1; margin: 10px 4px 2px; font-size: 13px; color: var(--muted); }
+  .pday:first-child { margin-top: 0; }
+  .pcell { padding: 0; border: 0; background: #e3e3e8; aspect-ratio: 1; border-radius: 6px; overflow: hidden; transition: transform 160ms cubic-bezier(0.23,1,0.32,1); }
+  .pcell:active { transform: scale(0.97); }
+  .pcell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pmsg { margin: 18px 8px; font-size: 15px; line-height: 1.7; color: var(--muted); text-align: center; }
+  .pretry { margin-top: 12px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #fff; color: var(--accent); font-size: 15px; font-weight: 600; }
+  .pview { position: fixed; inset: 0; z-index: 60; background: #0b0c0e; display: grid; grid-template-rows: auto 1fr auto; color: #f2f3f5; }
+  .pview[hidden] { display: none; }
+  .pv-top { display: flex; justify-content: space-between; align-items: center; padding: calc(4px + env(safe-area-inset-top)) 8px 4px; }
+  .pv-top button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: #8fc0f5; font-size: 16px; font-weight: 600; }
+  .pv-top span { font-size: 13px; opacity: .7; padding-right: 12px; }
+  .pv-mid { position: relative; min-height: 0; display: grid; place-items: center; }
+  .pv-mid img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .pv-nav { position: absolute; top: 0; bottom: 0; width: 30%; border: 0; background: none; }
+  .pv-nav.l { left: 0; } .pv-nav.r { right: 0; }
+  .pv-cap { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); font-size: 14px; line-height: 1.5; }
 </style>
 </head>
 <body>
@@ -297,6 +316,12 @@
     <input type="text" class="search" id="filterInput" placeholder="点検者・メモ・項目名でしぼる" aria-label="履歴の中をしぼる" oninput="onFilterChange()" autocomplete="off" hidden>
     <div class="count-line num" id="countLine"></div>
     <div class="group" id="list" style="margin-top:10px"></div>
+    <div id="photoBox" hidden>
+      <div class="yomi-r" id="yomiPhoto" role="status" style="margin:10px 0 0" hidden><div class="yomi-dots" data-w="13" data-h="5" aria-hidden="true"></div><p>写真を読み込んでいます</p></div>
+      <div class="pmsg" id="photoMsg" hidden></div>
+      <div class="pgrid" id="photoGrid"></div>
+    </div>
+    <script>yomiDots(document.querySelector('#yomiPhoto .yomi-dots'));</script>
     <div class="group" style="margin-top:10px" id="moreWrap" hidden>
       <button type="button" class="row" id="moreBtn" onclick="showMore()" style="justify-content:center;color:var(--accent)"></button>
     </div>
@@ -676,11 +701,101 @@
     return groups;
   }
 
+  // ---- 写真：その車の記録に付いた写真を、新しい順に小さく並べる。押すと画面の中で大きく出す ----
+  // 小さい絵は受付（GAS）が作って渡す。写真のフォルダは非公開のまま。車を替えたら読み直す
+  let photoCar = '', photoList = null, photoBusy = false, pNow = 0;
+  const photoBig = {};
+  function pParts(p) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(p.date || '') || [];
+    return { y: m[1] || '', mo: Number(m[2] || 0), d: Number(m[3] || 0), hm: m[4] ? m[4] + ':' + m[5] : '' };
+  }
+  function pStaff(p) { return String(p.staff || '').replace(/\s+/g, ' ').trim(); }
+  function showPhotos() {
+    if (photoCar === selectedCar && photoList) { drawPhotos(); return; }
+    if (photoBusy && photoCar === selectedCar) return;
+    const car = selectedCar;
+    photoCar = car; photoList = null; photoBusy = true;
+    $('photoGrid').innerHTML = ''; $('photoMsg').hidden = true; $('yomiPhoto').hidden = false;
+    callGas({ action: 'photos', car: car }).then(function (res) {
+      if (car !== selectedCar) return;
+      if (!res.ok) throw new Error(res.message);
+      photoList = (res.data && res.data.photos) || [];
+      photoBusy = false; $('yomiPhoto').hidden = true;
+      if (typeFilter === 'photo') drawPhotos();
+    }).catch(function () {
+      if (car !== selectedCar) return;
+      photoBusy = false; photoCar = ''; $('yomiPhoto').hidden = true;
+      const m = $('photoMsg');
+      m.innerHTML = '写真を読み込めませんでした。電波の良い所でもう一度お試しください。<br><button type="button" class="pretry">もう一度読み込む</button>';
+      m.querySelector('button').onclick = showPhotos;
+      m.hidden = false;
+    });
+  }
+  function drawPhotos() {
+    const g = $('photoGrid'), m = $('photoMsg');
+    g.innerHTML = ''; $('yomiPhoto').hidden = true;
+    if (!photoList.length) {
+      m.textContent = 'この車の写真は、まだありません。点検フォームで写真を付けて送ると、ここに並びます。';
+      m.hidden = false; return;
+    }
+    m.hidden = true;
+    let lastKey = '';
+    photoList.forEach(function (p, i) {
+      const t = pParts(p);
+      const day = t.y + '年' + t.mo + '月' + t.d + '日';
+      const key = (p.date || '') + '|' + p.typeLabel + '|' + p.staff;
+      if (key !== lastKey) {
+        lastKey = key;
+        const h = document.createElement('div');
+        h.className = 'pday num';
+        h.textContent = day + '　' + (p.typeLabel || '') + '　' + pStaff(p);
+        g.appendChild(h);
+      }
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pcell';
+      b.setAttribute('aria-label', day + ' ' + (p.typeLabel || '') + ' ' + pStaff(p) + ' の写真を大きく見る');
+      const img = document.createElement('img');
+      img.alt = ''; img.src = p.thumb;
+      b.appendChild(img);
+      b.onclick = function () { openPhoto(i); };
+      g.appendChild(b);
+    });
+  }
+  function openPhoto(i) {
+    if (!photoList || !photoList.length) return;
+    pNow = (i + photoList.length) % photoList.length;
+    const p = photoList[pNow], t = pParts(p), car = photoCar;
+    $('pvImg').src = photoBig[p.id] || p.thumb;
+    $('pvCap').textContent = t.y + '/' + t.mo + '/' + t.d + (t.hm ? ' ' + t.hm : '') + '　' + (p.typeLabel || '') + '　' + pStaff(p);
+    $('pvNo').textContent = (pNow + 1) + ' / ' + photoList.length;
+    $('pview').hidden = false;
+    if (photoBig[p.id]) return;
+    // まず小さい絵を出しておき、細かい絵が届いたら差し替える（届かなくても小さい絵は見える）
+    callGas({ action: 'photo', car: car, id: p.id }).then(function (res) {
+      if (!res.ok || !res.data || !res.data.image) return;
+      photoBig[p.id] = res.data.image;
+      if (!$('pview').hidden && photoList && photoList[pNow] && photoList[pNow].id === p.id) $('pvImg').src = res.data.image;
+    }).catch(function () {});
+  }
+  function closePhoto() { $('pview').hidden = true; }
+  document.addEventListener('keydown', function (e) {
+    if ($('pview').hidden) return;
+    if (e.key === 'Escape') closePhoto();
+    if (e.key === 'ArrowLeft') openPhoto(pNow - 1);
+    if (e.key === 'ArrowRight') openPhoto(pNow + 1);
+  });
+
   function render() {
     const defs = [{ key: 'all', label: 'すべて', sub: currentHistory.length + '件' }].concat(TYPES.map(function (t) {
       return { key: t.key, label: t.short, sub: currentHistory.filter(function (r) { return r.type === t.key; }).length + '件' };
     }));
+    defs.push({ key: 'photo', label: '写真', sub: currentHistory.filter(function (r) { return r.photoUrl; }).length + '件' });
     seg($('filter'), defs, typeFilter, setTypeFilter);
+    const isPhoto = typeFilter === 'photo';
+    $('photoBox').hidden = !isPhoto;
+    $('list').hidden = isPhoto;
+    if (isPhoto) { $('countLine').textContent = ''; $('moreWrap').hidden = true; $('filterInput').hidden = true; showPhotos(); return; }
+    $('filterInput').hidden = currentHistory.length < SEARCH_FROM;
 
     const keyword = $('filterInput').hidden ? '' : $('filterInput').value.trim().toLowerCase();
     const listEl = $('list');
@@ -797,5 +912,10 @@
     return (s == null ? '' : s).toString().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 </script>
+<div class="pview" id="pview" role="dialog" aria-label="写真" hidden>
+  <div class="pv-top"><button type="button" onclick="closePhoto()">閉じる</button><span class="num" id="pvNo"></span></div>
+  <div class="pv-mid"><img id="pvImg" alt=""><button type="button" class="pv-nav l" aria-label="前の写真" onclick="openPhoto(pNow - 1)"></button><button type="button" class="pv-nav r" aria-label="次の写真" onclick="openPhoto(pNow + 1)"></button></div>
+  <div class="pv-cap num" id="pvCap"></div>
+</div>
 </body>
 </html>
