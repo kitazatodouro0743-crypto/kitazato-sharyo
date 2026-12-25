@@ -166,10 +166,11 @@
   .shaken b { color: var(--ink); font-weight: 600; font-size: 13px; }
   .shaken .chk { padding: 0 5px; border-radius: 4px; background: var(--warn-bg); color: var(--warn-ink); font-weight: 700; }
   .mini-title { margin: 0 6px 4px; font-size: 12px; color: var(--muted); }
-  .acts { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 6px; }
+  .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .acts a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px 6px; background: var(--surface); border-radius: 12px; font-size: 14px; font-weight: 700; color: var(--ink); text-decoration: none; text-align: center; transition: transform 160ms cubic-bezier(0.23,1,0.32,1); }
   .acts a:active { transform: scale(0.97); }
-  .acts a.main { background: var(--accent); color: #fff; }
+  /* 3つとも同じ白。1つだけ色を付けると「選んだタブの下に履歴が開いている」に見えるため（2026-12-25 平川さん）。頭の＋で「記録を足す」ことを示す */
+  .acts a::before { content: "+"; margin-right: 4px; font-size: 17px; font-weight: 600; line-height: 1; color: var(--accent); }
 
   /* ---- ホーム（会社を選ぶ前の顔） ---- */
   body.home .bar { display: none; }
@@ -278,7 +279,7 @@
         </div>
       </div>
     </div>
-    <div class="mini-title">点検・報告する</div>
+    <div class="mini-title">記録を入れる</div>
     <div class="acts">
       <a class="main" data-form="nichijo/" href="nichijo/">日常点検</a>
       <a data-form="oil/" href="oil/">オイル交換</a>
