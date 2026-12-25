@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>オイル・エレメント交換 記録</title>
+    <style>
+      body { font-family: sans-serif; padding: 20px; background-color: #fff3e0; }
+      .form-container { max-width: 450px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+      h2 { text-align: center; color: #e65100; margin-top: 0; margin-bottom: 20px; }
+      label { display: block; margin-top: 15px; font-weight: bold; color: #444; }
+      select, textarea, input[type="file"], input[type="number"] { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; font-size: 16px; }
+      textarea { resize: vertical; }
+      button { width: 100%; padding: 15px; background-color: #ff9800; color: white; border: none; border-radius: 5px; font-size: 18px; font-weight: bold; margin-top: 25px; cursor: pointer; }
+      button:disabled { background-color: #ccc; }
+      #msg { margin-top: 15px; text-align: center; color: #28a745; font-weight: bold; font-size: 16px; }
+      .loading { color: #555; text-align: center; padding: 10px; font-weight: bold; }
+
+      .preview-container { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+      .preview-wrapper { position: relative; width: 85px; height: 85px; border: 1px solid #ccc; border-radius: 5px; overflow: hidden; }
+      .preview-wrapper img { width: 100%; height: 100%; object-fit: cover; }
+      .remove-btn { position: absolute; top: 2px; right: 2px; background: rgba(255, 0, 0, 0.85); color: white; border: none; border-radius: 50%; width: 22px; height: 22px; font-size: 14px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+    </style>
+    <link rel="stylesheet" href="../form.css">
+  </head>
+  <body>
+    <div class="form-container">
+      <header class="f-hero">
+        <a id="modoru" href="../">‹ 車両・機械</a>
+        <h2>オイル交換</h2>
+        <p class="f-car" id="fCar"></p>
+      </header>
+      <div id="loadingMsg" class="loading">最新の選択肢データを読み込んでいます...</div>
+
+      <form id="oilForm" style="display: none;">
+        <label>所属会社 <span style="color:red;">*</span></label>
+        <select id="companySelect" name="company" onchange="updateStaffAndCategoryOptions()" required>
+          <option value="">会社を選択してください</option>
+        </select>
+
+        <label>点検者名 <span style="color:red;">*</span></label>
+        <select id="staffSelect" name="staff" required disabled>
+          <option value="">先に会社を選択してください</option>
+        </select>
+
+        <label>報告対象の分類 <span style="color:red;">*</span></label>
+        <select id="categorySelect" name="category" onchange="updateCarOptions()" required disabled>
+          <option value="">先に会社を選択してください</option>
+        </select>
+
+        <label>車両・機械名 <span style="color:red;">*</span></label>
+        <select id="carSelect" name="car" required disabled>
+          <option value="">先に分類を選択してください</option>
+        </select>
+
+        <label>メータ指針(km) <span style="color:red;">*</span></label>
+        <input type="number" inputmode="numeric" id="mileageInput" name="mileage" placeholder="例: 1000" required>
+        <div id="zenkai" style="min-height:20px;margin-top:4px;font-size:14px;color:#555;"></div>
+
+        <label>数量(ℓ) <span style="color:red;">*</span></label>
+        <input type="number" inputmode="decimal" id="quantityInput" name="quantity" step="0.1" placeholder="例: 3" required>
+
+        <label>備考・報告</label>
+        <textarea name="note" rows="4" placeholder="交換内容などがあれば記入してください。"></textarea>
+
+        <label>写真添付（一括複数選択可）</label>
+        <input type="file" id="photo" accept="image/*" multiple onchange="handleFileSelect(this)">
+        <div id="previewArea" class="preview-container"></div>
+
+        <button type="button" id="submitBtn" onclick="submitData()">記録を送信</button>
+      </form>
+      <div id="msg"></div>
+    </div>
+
+    <script>
+      // ▼▼ GASの窓口URL（あなたの exec URL） ▼▼
+      const GAS_URL = "https://script.google.com/macros/s/AKfycbxOCvDOouxKAzfA1BcdKjC8TzYrL7RHMIHNndg8CrPbA5eBHXA46l3KBK-YPkphXuY/exec";
+      // ▲▲ doPost を含む「新バージョン」で再デプロイ済みの exec URL に合わせること ▲▲
+
+      function callGasRaw(payload) {
+        return fetch(GAS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        }).then(function(res) { return res.json(); });
+      }
+
+      // 選択肢（会社・点検者・車両）は、車両・機械のホームが携帯に残した控え（sharyo-ichiran-v1）からすぐ出す。
+      // 裏で台帳にも聞いて控えを新しくする（次に開いたとき反映）。控えが無い携帯では今までどおり台帳を待つ。
+      // なぜ：台帳の返事に2〜3秒かかり、フォームを開くたびに待たせていたから（2026-12-25）
+      function callGas(payload) {
+        if (!payload || payload.action !== "companyData") return callGasRaw(payload);
+        var hikae = null;
+        try { var o = JSON.parse(localStorage.getItem('sharyo-ichiran-v1') || 'null'); if (o && o.data && typeof o.data === 'object') hikae = o.data; } catch (e) {}
+        var fresh = callGasRaw(payload).then(function (res) {
+          if (res && res.ok && res.data) { try { localStorage.setItem('sharyo-ichiran-v1', JSON.stringify({ t: Date.now(), data: res.data })); } catch (e) {} }
+          return res;
+        });
+        if (!hikae) return fresh;
+        fresh.catch(function () {});
+        return Promise.resolve({ ok: true, data: hikae });
+      }
+
+      let globalCompanyData = {};
+      let selectedFilesArray = [];
+
+      window.onload = function() {
+        callGas({ action: "companyData" })
+          .then(function(res) {
+            if (!res.ok) throw new Error(res.message || "データ取得に失敗しました");
+            globalCompanyData = res.data;
+            const companySelect = document.getElementById('companySelect');
+            Object.keys(globalCompanyData).forEach(function(companyName) {
+              companySelect.appendChild(createOption(companyName, companyName));
+            });
+            document.getElementById('loadingMsg').style.display = 'none';
+            document.getElementById('oilForm').style.display = 'block';
+          })
+          .catch(function(err) {
+            document.getElementById('loadingMsg').innerText = "読み込みエラー: " + err.message;
+          });
+      };
+
+      // 写真は携帯の中で縮めてから送る（長い辺1600px・JPEG）。なぜ：撮ったままだと1枚数MBあり、山の弱い電波で送信が長くなる・失敗するから（2026-12-25）
+      // 縮められないとき（読めない形式など）と、縮めても軽くならないときは、元のまま送る
+      function shrinkPhoto(dataUrl, name, cb) {
+        var done = false;
+        var asIs = function () { if (done) return; done = true; cb({ target: { result: dataUrl } }, name); };
+        try {
+          var img = new Image();
+          img.onload = function () {
+            try {
+              var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h));
+              var c = document.createElement('canvas');
+              c.width = Math.round(w * k); c.height = Math.round(h * k);
+              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+              var out = c.toDataURL('image/jpeg', 0.82);
+              if (!out || out.indexOf('data:image/jpeg') !== 0 || out.length >= dataUrl.length) { asIs(); return; }
+              done = true;
+              cb({ target: { result: out } }, name.replace(/\.[^.]*$/, '') + '.jpg');
+            } catch (e) { asIs(); }
+          };
+          img.onerror = asIs;
+          img.src = dataUrl;
+        } catch (e) { asIs(); }
+      }
+
+      function handleFileSelect(input) {
+        const previewArea = document.getElementById('previewArea');
+        const files = input.files;
+
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const fileId = Date.now() + "_" + Math.random();
+
+          const reader = new FileReader();
+          reader.onload = function(ev) { shrinkPhoto(ev.target.result, file.name, function(e, outName) {
+            selectedFilesArray.push({ id: fileId, name: outName, data: e.target.result });
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'preview-wrapper';
+            wrapper.id = 'wrap_' + fileId;
+
+            const img = document.createElement('img');
+            img.src = e.target.result;
+
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'remove-btn';
+            removeBtn.innerText = '×';
+            removeBtn.type = 'button';
+            removeBtn.onclick = function() { removeImage(fileId); };
+
+            wrapper.appendChild(img);
+            wrapper.appendChild(removeBtn);
+            previewArea.appendChild(wrapper);
+          }); };
+          reader.readAsDataURL(file);
+        }
+        input.value = "";
+      }
+
+      function removeImage(fileId) {
+        selectedFilesArray = selectedFilesArray.filter(item => item.id !== fileId);
+        const wrapper = document.getElementById('wrap_' + fileId);
+        if (wrapper) wrapper.remove();
+      }
+
+      function updateStaffAndCategoryOptions() {
+        const companySelect = document.getElementById('companySelect');
+        const staffSelect = document.getElementById('staffSelect');
+        const categorySelect = document.getElementById('categorySelect');
+        const carSelect = document.getElementById('carSelect');
+        const selectedCompany = companySelect.value;
+
+        staffSelect.innerHTML = '';
+        categorySelect.innerHTML = '';
+        carSelect.innerHTML = '';
+        carSelect.appendChild(createOption('', '先に分類を選択してください'));
+        carSelect.disabled = true;
+
+        if (selectedCompany === '') {
+          staffSelect.appendChild(createOption('', '先に会社を選択してください'));
+          categorySelect.appendChild(createOption('', '先に会社を選択してください'));
+          staffSelect.disabled = true;
+          categorySelect.disabled = true;
+        } else {
+          staffSelect.disabled = false;
+          categorySelect.disabled = false;
+          staffSelect.appendChild(createOption('', '点検者を選択してください'));
+          categorySelect.appendChild(createOption('', '分類を選択してください'));
+
+          const data = globalCompanyData[selectedCompany];
+          if (data) {
+            data.staff.forEach(function(name) {
+              staffSelect.appendChild(createOption(name, name));
+            });
+            Object.keys(data.cars).forEach(function(catName) {
+              if (data.cars[catName].length > 0) {
+                categorySelect.appendChild(createOption(catName, catName));
+              }
+            });
+          }
+        }
+      }
+
+      function updateCarOptions() {
+        const companySelect = document.getElementById('companySelect');
+        const categorySelect = document.getElementById('categorySelect');
+        const carSelect = document.getElementById('carSelect');
+        const selectedCompany = companySelect.value;
+        const selectedCategory = categorySelect.value;
+
+        carSelect.innerHTML = '';
+
+        if (selectedCategory === '') {
+          carSelect.appendChild(createOption('', '先に分類を選択してください'));
+          carSelect.disabled = true;
+        } else {
+          carSelect.disabled = false;
+          carSelect.appendChild(createOption('', '車両・機械を選択してください'));
+
+          const carList = globalCompanyData[selectedCompany].cars[selectedCategory];
+          if (carList) {
+            carList.forEach(function(carName) {
+              carSelect.appendChild(createOption(carName, carName));
+            });
+          }
+        }
+      }
+
+      function createOption(value, text) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.innerText = text;
+        return option;
+      }
+
+      function submitData() {
+        const btn = document.getElementById('submitBtn');
+        const msg = document.getElementById('msg');
+        const form = document.getElementById('oilForm');
+
+        if (!form.company.value || !form.staff.value || !form.category.value || !form.car.value || !form.mileage.value || !form.quantity.value) {
+          nukeMisete(form);
+          return;
+        }
+
+        btn.disabled = true;
+        msg.style.color = "#ff9800";
+        msg.innerText = "送信中...（アップロードしています。このままお待ちください）";
+
+        const formData = {
+          company: form.company.value,
+          staff: form.staff.value,
+          car: form.car.value,
+          mileage: form.mileage.value,
+          quantity: form.quantity.value,
+          note: form.note.value
+        };
+
+        callGas({ action: "oil", formData: formData, files: selectedFilesArray })
+          .then(function(res) {
+            if (!res.ok) throw new Error(res.message || "送信に失敗しました");
+            msg.style.color = "#28a745";
+            msg.innerText = res.message; modoruAto(form.car.value);
+            form.reset();
+            document.getElementById('previewArea').innerHTML = "";
+            selectedFilesArray = [];
+            updateStaffAndCategoryOptions();
+            btn.disabled = false;
+          })
+          .catch(function(err) {
+            msg.style.color = "#dc3545";
+            msg.innerText = "エラー: " + err.message;
+            btn.disabled = false;
+          });
+      }
+    </script>
+    <script>
+      // 車両・機械の画面から来たとき（?company=…&car=…）、会社と車両を選んだ状態で始める。一覧に無い名前なら何もしない
+      (function () {
+        var q = new URLSearchParams(location.search), co = q.get('company'), car = q.get('car');
+        if (!co || !car) return;
+        var n = 0, t = setInterval(function () {
+          if (++n > 150) { clearInterval(t); return; }
+          var d = (typeof globalCompanyData !== 'undefined') && globalCompanyData[co];
+          var cs = document.getElementById('companySelect');
+          if (!d || !cs || cs.options.length < 2) return;
+          clearInterval(t);
+          cs.value = co; if (cs.value !== co) return;
+          cs.dispatchEvent(new Event('change'));
+          var cat = document.getElementById('categorySelect');
+          if (cat) {
+            var hit = Object.keys(d.cars || {}).filter(function (k) { return (d.cars[k] || []).indexOf(car) !== -1; })[0];
+            if (!hit) return;
+            cat.value = hit; cat.dispatchEvent(new Event('change'));
+          }
+          var sel = document.getElementById('carSelect');
+          sel.value = car;
+          if (sel.value !== car) sel.value = '';
+        }, 100);
+      })();
+    </script>
+    <script>
+      // 点検者名は、最初の1回だけ選べば携帯が覚える（会社ごと）。次からは選んだ状態で始まり、違う人が使うときは選び直せる。
+      // なぜ：毎回22人の中から自分を探すのが手間だったから（2026-12-25）。名簿から消えた名前は入れない
+      (function () {
+        var cs = document.getElementById('companySelect'), ss = document.getElementById('staffSelect');
+        if (!cs || !ss) return;
+        var key = function () { return 'sharyo-staff-' + cs.value; };
+        ss.addEventListener('change', function () { try { if (cs.value && ss.value) localStorage.setItem(key(), ss.value); } catch (e) {} });
+        cs.addEventListener('change', function () {
+          try { var v = cs.value && localStorage.getItem(key()); if (v) { ss.value = v; if (ss.value !== v) ss.value = ''; } } catch (e) {}
+        });
+      })();
+    </script>
+    <script>
+      // 同じ画面のまま行き来する：上に「戻る」、送ったら車両の画面へ自動で戻る（別タブを開かない）。
+      // なぜ：別タブで開くと、送ったあとに元の画面へ戻る手間があり、履歴に入ったかも見えなかったから（2026-12-25）
+      (function () {
+        var car = new URLSearchParams(location.search).get('car');
+        var a = document.getElementById('modoru');
+        if (a && car) a.href = '../?car=' + encodeURIComponent(car);
+      })();
+      function modoruAto(car) {
+        var msg = document.getElementById('msg');
+        if (msg) msg.innerText += '\n車両の画面に戻ります…';
+        setTimeout(function () { location.href = '../' + (car ? '?car=' + encodeURIComponent(car) : ''); }, 1400);
+      }
+    </script>
+    <style>
+      .nuke { outline: 2px solid #d32f2f; outline-offset: 1px; }
+    </style>
+    <script>
+      // 入れ忘れがあるとき、その場所を赤い枠で示して、いちばん上の入れ忘れまで画面を動かす。
+      // なぜ：前は「未入力があります」と出るだけで、26項目のどこを飛ばしたか探すのが手間だったから（2026-12-25）
+      function nukeMisete(form) {
+        var miss = [], seen = {};
+        form.querySelectorAll('select[required], input[required]:not([type=radio]), textarea[required]').forEach(function (el) { if (!el.value) miss.push(el); });
+        form.querySelectorAll('input[type=radio][required]').forEach(function (r) {
+          if (seen[r.name]) return; seen[r.name] = 1;
+          if (!form.querySelector('input[name="' + r.name + '"]:checked')) miss.push(r.closest('.check-item-card') || r);
+        });
+        document.querySelectorAll('.nuke').forEach(function (e) { e.classList.remove('nuke'); });
+        miss.forEach(function (e) { e.classList.add('nuke'); });
+        var msg = document.getElementById('msg');
+        if (msg) { msg.style.color = '#d32f2f'; msg.innerText = miss.length ? '赤い枠の所がまだです（あと' + miss.length + 'か所）' : ''; }
+        if (miss[0]) miss[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      document.addEventListener('change', function (e) {
+        var t = e.target; if (!t || !t.closest) return;
+        var c = t.closest('.nuke'); if (c) c.classList.remove('nuke');
+      });
+    </script>
+    <script>
+      // 車両を選ぶと、前回のオイル交換のメーターを欄の下に出す（履歴から読む）。数字は数字キーで打てるようにした。
+      // なぜ：前回の数字を覚えていないと、今回の数字が合っているか現場で確かめられないから（2026-12-25）。読めないときは何も出さない
+      (function () {
+        var sel = document.getElementById('carSelect'), out = document.getElementById('zenkai'), last = '', seq = 0;
+        if (!sel || !out) return;
+        setInterval(function () {
+          var car = sel.value;
+          if (car === last) return;
+          last = car; out.textContent = '';
+          if (!car) return;
+          var my = ++seq;
+          out.textContent = '前回の記録を見ています…';
+          callGasRaw({ action: 'history', car: car }).then(function (res) {
+            if (my !== seq) return;
+            var recs = (res && res.ok && res.data && res.data.records) || [];
+            var r = recs.filter(function (x) { return x.type === 'oil' && x.mileage !== '' && x.mileage != null; })[0];
+            if (!r) { out.textContent = '前回のオイル交換の記録はありません'; return; }
+            var n = Number(r.mileage), m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(r.date || '')), d = m ? m[1] + '/' + Number(m[2]) + '/' + Number(m[3]) : '';
+            out.textContent = '前回 ' + (isFinite(n) ? n.toLocaleString('ja-JP') : r.mileage) + (d ? '（' + d + '）' : '');
+          }).catch(function () { if (my === seq) out.textContent = ''; });
+        }, 400);
+      })();
+    </script>
+    <script>
+      // 上の帯に、どの車両の入力かを出す（車両・機械の画面から来たとき）
+      (function () { var c = new URLSearchParams(location.search).get('car'), e = document.getElementById('fCar'); if (c && e) e.textContent = c; })();
+    </script>
+  </body>
+</html>

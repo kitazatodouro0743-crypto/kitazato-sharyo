@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>車両 日常点検報告</title>
+    <style>
+      body { font-family: sans-serif; padding: 20px; background-color: #e0f2f1; }
+      .form-container { max-width: 480px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+      h2 { text-align: center; color: #00695c; margin-top: 0; margin-bottom: 15px; }
+      .help-text { font-size: 13px; color: #666; text-align: center; margin-bottom: 20px; line-height: 1.4; }
+
+      label { display: block; margin-top: 15px; font-weight: bold; color: #333; }
+      select, textarea, input[type="file"] { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; font-size: 16px; }
+
+
+      /* 点検項目：車を回る順の5つのまとまり。まとまりごとに「見た・残りは良好」で一度に入れ、異常だけ個別に押す */
+      .g-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 24px; }
+      .g-head h3 { margin: 0; font-size: 16px; color: #00695c; }
+      .g-head button { flex: none; min-height: 44px; padding: 0 12px; border: 1px solid #00796b; border-radius: 8px; background: #fff; color: #00796b; font-size: 14px; font-weight: bold; }
+      .g-head button:disabled { border-color: #cfd4d4; background: #f1f3f3; color: #7a8585; }
+      .check-item-card { background: #f6f7f7; padding: 8px 8px 8px 12px; border-radius: 8px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      .check-item-title { font-size: 15px; color: #333; font-weight: bold; line-height: 1.35; }
+      .radio-group { display: flex; gap: 6px; flex: none; }
+      .radio-group label { position: relative; display: block; width: 62px; height: 44px; margin: 0; cursor: pointer; }
+      .radio-group input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+      .radio-group span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #c9cfcf; border-radius: 8px; background: #fff; color: #444; font-size: 15px; white-space: nowrap; pointer-events: none; }
+      .radio-group input[type="radio"]:checked[value="異常あり"] + span { background: #d32f2f; border-color: #d32f2f; color: #fff; font-weight: bold; }
+      .radio-group input[type="radio"]:checked[value="良好"] + span { background: #2e7d32; border-color: #2e7d32; color: #fff; font-weight: bold; }
+      .radio-group input[type="radio"]:focus-visible + span { outline: 2px solid #00695c; outline-offset: 2px; }
+
+      button.submit-btn { width: 100%; padding: 15px; background-color: #00796b; color: white; border: none; border-radius: 5px; font-size: 18px; font-weight: bold; margin-top: 25px; cursor: pointer; }
+      button:disabled { background-color: #ccc; cursor: not-allowed; }
+      #msg { margin-top: 15px; text-align: center; color: #28a745; font-weight: bold; font-size: 16px; }
+      .loading { color: #555; text-align: center; padding: 10px; font-weight: bold; }
+
+      .preview-container { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+      .preview-wrapper { position: relative; width: 85px; height: 85px; border: 1px solid #ccc; border-radius: 5px; overflow: hidden; }
+      .preview-wrapper img { width: 100%; height: 100%; object-fit: cover; }
+      .remove-btn { position: absolute; top: 2px; right: 2px; background: rgba(255, 0, 0, 0.85); color: white; border: none; border-radius: 50%; width: 22px; height: 22px; font-size: 14px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+    </style>
+    <link rel="stylesheet" href="../form.css">
+  </head>
+  <body>
+    <div class="form-container">
+      <header class="f-hero">
+        <a id="modoru" href="../">‹ 車両・機械</a>
+        <h2>日常点検</h2>
+        <p class="f-car" id="fCar"></p>
+      </header>
+      <div class="help-text">日常点検を行い、結果を入力してください。<br>まとまりごとに見て、問題なければ「見た・残りは良好」。異常だけ個別に押してください。</div>
+      <div id="loadingMsg" class="loading">最新の選択肢データを読み込んでいます...</div>
+
+      <form id="inspectionForm" style="display: none;">
+        <label>所属会社 <span style="color:red;">*</span></label>
+        <select id="companySelect" name="company" onchange="updateStaffAndCarOptions()" required>
+          <option value="">会社を選択してください</option>
+        </select>
+
+        <label>点検者名 <span style="color:red;">*</span></label>
+        <select id="staffSelect" name="staff" required disabled>
+          <option value="">先に会社を選択してください</option>
+        </select>
+
+        <label>車両名 <span style="color:red;">*</span></label>
+        <select id="carSelect" name="car" required disabled>
+          <option value="">先に会社を選択してください</option>
+        </select>
+
+
+        <div id="checkItemsContainer"></div>
+
+        <label>報告・メモ</label>
+        <textarea name="note" rows="4" placeholder="異常があった場合の詳細や、その他報告事項があれば記入してください。"></textarea>
+
+        <label>写真添付（一括複数選択可）</label>
+        <input type="file" id="photo" accept="image/*" multiple onchange="handleFileSelect(this)">
+        <div id="previewArea" class="preview-container"></div>
+
+        <button type="button" id="submitBtn" class="submit-btn" onclick="submitData()">点検報告を送信</button>
+      </form>
+      <div id="msg"></div>
+    </div>
+
+    <script>
+      // ▼▼ GASの窓口URL（あなたの exec URL） ▼▼
+      const GAS_URL = "https://script.google.com/macros/s/AKfycbxOCvDOouxKAzfA1BcdKjC8TzYrL7RHMIHNndg8CrPbA5eBHXA46l3KBK-YPkphXuY/exec";
+      // ▲▲ doPost を含む「新バージョン」で再デプロイ済みの exec URL に合わせること ▲▲
+
+      function callGasRaw(payload) {
+        return fetch(GAS_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        }).then(function(res) { return res.json(); });
+      }
+
+      // 選択肢（会社・点検者・車両）は、車両・機械のホームが携帯に残した控え（sharyo-ichiran-v1）からすぐ出す。
+      // 裏で台帳にも聞いて控えを新しくする（次に開いたとき反映）。控えが無い携帯では今までどおり台帳を待つ。
+      // なぜ：台帳の返事に2〜3秒かかり、フォームを開くたびに待たせていたから（2026-12-25）
+      function callGas(payload) {
+        if (!payload || payload.action !== "companyData") return callGasRaw(payload);
+        var hikae = null;
+        try { var o = JSON.parse(localStorage.getItem('sharyo-ichiran-v1') || 'null'); if (o && o.data && typeof o.data === 'object') hikae = o.data; } catch (e) {}
+        var fresh = callGasRaw(payload).then(function (res) {
+          if (res && res.ok && res.data) { try { localStorage.setItem('sharyo-ichiran-v1', JSON.stringify({ t: Date.now(), data: res.data })); } catch (e) {} }
+          return res;
+        });
+        if (!hikae) return fresh;
+        fresh.catch(function () {});
+        return Promise.resolve({ ok: true, data: hikae });
+      }
+
+      let globalCompanyData = {};
+      let selectedFilesArray = [];
+
+      const itemNames = [
+        "エンジンオイルの量", "オイル漏れはないか", "ラジエターの冷却水", "水漏れはないか",
+        "ファンベルトの緩み", "タイヤの空気はあるか", "タイヤの摩耗", "ハンドルの遊び、ガタ",
+        "方向指示器の汚れ、破損", "方向指示器は正常に作動するか", "駐車ブレーキは正常か",
+        "エンジンのかかり具合、異音", "ブレーキ・ペダルの踏みしろ", "ブレーキ液の量",
+        "ブレーキの利き具合", "ヘッドライト、スモールランプは点灯するか",
+        "ブレーキランプは点灯するか", "ウインド・ウォッシャの噴射状態", "ワイパーの払拭状態",
+        "バッテリー液の量", "バックミラーの破損", "工具・ジャッキの搭載",
+        "車内の清掃", "車外の過度な汚れ", "ホーン", "グリースは注入されているか"
+      ];
+
+      // 画面に出すまとまり（車を回る順）。名前は itemNames と同じ字で書く。ここに無い項目は「そのほか」に出る
+      const GROUPS = [
+        ['エンジンまわり', ['エンジンオイルの量', 'オイル漏れはないか', 'ラジエターの冷却水', '水漏れはないか', 'ファンベルトの緩み', 'バッテリー液の量', 'ブレーキ液の量']],
+        ['タイヤ・外まわり', ['タイヤの空気はあるか', 'タイヤの摩耗', 'バックミラーの破損', '車外の過度な汚れ', 'グリースは注入されているか']],
+        ['ライト', ['方向指示器の汚れ、破損', '方向指示器は正常に作動するか', 'ヘッドライト、スモールランプは点灯するか', 'ブレーキランプは点灯するか']],
+        ['運転席', ['エンジンのかかり具合、異音', 'ハンドルの遊び、ガタ', 'ブレーキ・ペダルの踏みしろ', 'ブレーキの利き具合', '駐車ブレーキは正常か', 'ホーン', 'ワイパーの払拭状態', 'ウインド・ウォッシャの噴射状態']],
+        ['積んでいる物・車内', ['工具・ジャッキの搭載', '車内の清掃']]
+      ];
+
+      window.onload = function() {
+        const container = document.getElementById('checkItemsContainer');
+        // 送る順番（itemNames の並び）は変えない。画面に出す順だけ、車を回る順のまとまりにする
+        const used = {};
+        const groups = GROUPS.map(function (g) { return [g[0], g[1].map(function (n) { return itemNames.indexOf(n); }).filter(function (i) { return i !== -1; })]; });
+        groups.forEach(function (g) { g[1].forEach(function (i) { used[i] = 1; }); });
+        const rest = itemNames.map(function (_, i) { return i; }).filter(function (i) { return !used[i]; });
+        if (rest.length) groups.push(['そのほか', rest]);
+        groups.forEach(function (g, gi) {
+          const head = document.createElement('div');
+          head.className = 'g-head';
+          head.innerHTML = '<h3>' + (gi + 1) + '　' + g[0] + '</h3><button type="button">見た・残りは良好</button>';
+          head.querySelector('button').onclick = function () {
+            g[1].forEach(function (index) {
+              if (document.querySelector('input[name="item_' + index + '"]:checked')) return;
+              document.querySelector('input[name="item_' + index + '"][value="良好"]').checked = true;
+              const c = document.getElementById('card_' + index); if (c) c.classList.remove('nuke');
+            });
+            nokori();
+          };
+          container.appendChild(head);
+          g[1].forEach(function (index) {
+            const card = document.createElement('div');
+            card.className = 'check-item-card';
+            card.id = 'card_' + index;
+            card.innerHTML = `
+              <div class="check-item-title">${itemNames[index]}</div>
+              <div class="radio-group">
+                <label><input type="radio" name="item_${index}" value="良好" required><span>良好</span></label>
+                <label><input type="radio" name="item_${index}" value="異常あり" required><span>異常</span></label>
+              </div>
+            `;
+            container.appendChild(card);
+          });
+          g.head = head;
+        });
+        // 残りの数を送信ボタンに出し、終わったまとまりのボタンは「済み」にする
+        function nokori() {
+          let left = 0;
+          groups.forEach(function (g) {
+            const n = g[1].filter(function (index) { return !document.querySelector('input[name="item_' + index + '"]:checked'); }).length;
+            left += n;
+            const b = g.head.querySelector('button');
+            b.disabled = n === 0; b.textContent = n === 0 ? '済み' : '見た・残りは良好';
+          });
+          document.getElementById('submitBtn').textContent = left ? '点検報告を送信（あと' + left + '項目）' : '点検報告を送信';
+        }
+        container.addEventListener('change', nokori);
+        document.getElementById('inspectionForm').addEventListener('reset', function () { setTimeout(nokori, 0); });
+        nokori();
+
+        callGas({ action: "companyData" })
+          .then(function(res) {
+            if (!res.ok) throw new Error(res.message || "データ取得に失敗しました");
+            globalCompanyData = res.data;
+            const companySelect = document.getElementById('companySelect');
+            Object.keys(globalCompanyData).forEach(function(companyName) {
+              companySelect.appendChild(createOption(companyName, companyName));
+            });
+            document.getElementById('loadingMsg').style.display = 'none';
+            document.getElementById('inspectionForm').style.display = 'block';
+          })
+          .catch(function(err) {
+            document.getElementById('loadingMsg').innerText = "読み込みエラー: " + err.message;
+          });
+      };
+
+
+      // 写真は携帯の中で縮めてから送る（長い辺1600px・JPEG）。なぜ：撮ったままだと1枚数MBあり、山の弱い電波で送信が長くなる・失敗するから（2026-12-25）
+      // 縮められないとき（読めない形式など）と、縮めても軽くならないときは、元のまま送る
+      function shrinkPhoto(dataUrl, name, cb) {
+        var done = false;
+        var asIs = function () { if (done) return; done = true; cb({ target: { result: dataUrl } }, name); };
+        try {
+          var img = new Image();
+          img.onload = function () {
+            try {
+              var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h));
+              var c = document.createElement('canvas');
+              c.width = Math.round(w * k); c.height = Math.round(h * k);
+              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+              var out = c.toDataURL('image/jpeg', 0.82);
+              if (!out || out.indexOf('data:image/jpeg') !== 0 || out.length >= dataUrl.length) { asIs(); return; }
+              done = true;
+              cb({ target: { result: out } }, name.replace(/\.[^.]*$/, '') + '.jpg');
+            } catch (e) { asIs(); }
+          };
+          img.onerror = asIs;
+          img.src = dataUrl;
+        } catch (e) { asIs(); }
+      }
+
+      function handleFileSelect(input) {
+        const previewArea = document.getElementById('previewArea');
+        const files = input.files;
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const fileId = Date.now() + "_" + Math.random();
+          const reader = new FileReader();
+          reader.onload = function(ev) { shrinkPhoto(ev.target.result, file.name, function(e, outName) {
+            selectedFilesArray.push({ id: fileId, name: outName, data: e.target.result });
+            const wrapper = document.createElement('div');
+            wrapper.className = 'preview-wrapper';
+            wrapper.id = 'wrap_' + fileId;
+            const img = document.createElement('img');
+            img.src = e.target.result;
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'remove-btn';
+            removeBtn.innerText = '×';
+            removeBtn.type = 'button';
+            removeBtn.onclick = function() { removeImage(fileId); };
+            wrapper.appendChild(img); wrapper.appendChild(removeBtn);
+            previewArea.appendChild(wrapper);
+          }); };
+          reader.readAsDataURL(file);
+        }
+        input.value = "";
+      }
+
+      function removeImage(fileId) {
+        selectedFilesArray = selectedFilesArray.filter(item => item.id !== fileId);
+        const wrapper = document.getElementById('wrap_' + fileId);
+        if (wrapper) wrapper.remove();
+      }
+
+      function updateStaffAndCarOptions() {
+        const companySelect = document.getElementById('companySelect');
+        const staffSelect = document.getElementById('staffSelect');
+        const carSelect = document.getElementById('carSelect');
+        const selectedCompany = companySelect.value;
+
+        staffSelect.innerHTML = ''; carSelect.innerHTML = '';
+
+        if (selectedCompany === '') {
+          staffSelect.appendChild(createOption('', '先に会社を選択してください'));
+          carSelect.appendChild(createOption('', '先に会社を選択してください'));
+          staffSelect.disabled = true; carSelect.disabled = true;
+        } else {
+          staffSelect.disabled = false; carSelect.disabled = false;
+          staffSelect.appendChild(createOption('', '点検者を選択してください'));
+          carSelect.appendChild(createOption('', '車両を選択してください'));
+
+          const data = globalCompanyData[selectedCompany];
+          if (data) {
+            data.staff.forEach(name => staffSelect.appendChild(createOption(name, name)));
+            const carList = data.cars["車両"];
+            if (carList) {
+              carList.forEach(carName => carSelect.appendChild(createOption(carName, carName)));
+            }
+          }
+        }
+      }
+
+      function createOption(value, text) {
+        const option = document.createElement('option');
+        option.value = value; option.innerText = text; return option;
+      }
+
+      function submitData() {
+        const btn = document.getElementById('submitBtn');
+        const msg = document.getElementById('msg');
+        const form = document.getElementById('inspectionForm');
+
+        let allChecked = true;
+        itemNames.forEach((_, index) => {
+          const checked = document.querySelector(`input[name="item_${index}"]:checked`);
+          if (!checked) allChecked = false;
+        });
+
+        if (!form.company.value || !form.staff.value || !form.car.value || !allChecked) {
+          nukeMisete(form);
+          return;
+        }
+
+        btn.disabled = true;
+        msg.style.color = "#00796b";
+        msg.innerText = "送信中...（アップロードしています。閉じずにお待ちください）";
+
+        const results = [];
+        itemNames.forEach((_, index) => {
+          results.push(document.querySelector(`input[name="item_${index}"]:checked`).value);
+        });
+
+        const formData = {
+          company: form.company.value,
+          staff: form.staff.value,
+          car: form.car.value,
+          itemResults: results,
+          note: form.note.value
+        };
+
+        callGas({ action: "inspection", formData: formData, files: selectedFilesArray })
+          .then(function(res) {
+            if (!res.ok) throw new Error(res.message || "送信に失敗しました");
+            msg.style.color = "#28a745"; msg.innerText = res.message; modoruAto(form.car.value);
+            form.reset();
+            document.getElementById('previewArea').innerHTML = "";
+            selectedFilesArray = [];
+            updateStaffAndCarOptions();
+            btn.disabled = false;
+          })
+          .catch(function(err) {
+            msg.style.color = "#dc3545"; msg.innerText = "エラー: " + err.message;
+            btn.disabled = false;
+          });
+      }
+    </script>
+    <script>
+      // 車両・機械の画面から来たとき（?company=…&car=…）、会社と車両を選んだ状態で始める。一覧に無い名前なら何もしない
+      (function () {
+        var q = new URLSearchParams(location.search), co = q.get('company'), car = q.get('car');
+        if (!co || !car) return;
+        var n = 0, t = setInterval(function () {
+          if (++n > 150) { clearInterval(t); return; }
+          var d = (typeof globalCompanyData !== 'undefined') && globalCompanyData[co];
+          var cs = document.getElementById('companySelect');
+          if (!d || !cs || cs.options.length < 2) return;
+          clearInterval(t);
+          cs.value = co; if (cs.value !== co) return;
+          cs.dispatchEvent(new Event('change'));
+          var cat = document.getElementById('categorySelect');
+          if (cat) {
+            var hit = Object.keys(d.cars || {}).filter(function (k) { return (d.cars[k] || []).indexOf(car) !== -1; })[0];
+            if (!hit) return;
+            cat.value = hit; cat.dispatchEvent(new Event('change'));
+          }
+          var sel = document.getElementById('carSelect');
+          sel.value = car;
+          if (sel.value !== car) sel.value = '';
+        }, 100);
+      })();
+    </script>
+    <script>
+      // 点検者名は、最初の1回だけ選べば携帯が覚える（会社ごと）。次からは選んだ状態で始まり、違う人が使うときは選び直せる。
+      // なぜ：毎回22人の中から自分を探すのが手間だったから（2026-12-25）。名簿から消えた名前は入れない
+      (function () {
+        var cs = document.getElementById('companySelect'), ss = document.getElementById('staffSelect');
+        if (!cs || !ss) return;
+        var key = function () { return 'sharyo-staff-' + cs.value; };
+        ss.addEventListener('change', function () { try { if (cs.value && ss.value) localStorage.setItem(key(), ss.value); } catch (e) {} });
+        cs.addEventListener('change', function () {
+          try { var v = cs.value && localStorage.getItem(key()); if (v) { ss.value = v; if (ss.value !== v) ss.value = ''; } } catch (e) {}
+        });
+      })();
+    </script>
+    <script>
+      // 同じ画面のまま行き来する：上に「戻る」、送ったら車両の画面へ自動で戻る（別タブを開かない）。
+      // なぜ：別タブで開くと、送ったあとに元の画面へ戻る手間があり、履歴に入ったかも見えなかったから（2026-12-25）
+      (function () {
+        var car = new URLSearchParams(location.search).get('car');
+        var a = document.getElementById('modoru');
+        if (a && car) a.href = '../?car=' + encodeURIComponent(car);
+      })();
+      function modoruAto(car) {
+        var msg = document.getElementById('msg');
+        if (msg) msg.innerText += '\n車両の画面に戻ります…';
+        setTimeout(function () { location.href = '../' + (car ? '?car=' + encodeURIComponent(car) : ''); }, 1400);
+      }
+    </script>
+    <style>
+      .nuke { outline: 2px solid #d32f2f; outline-offset: 1px; }
+    </style>
+    <script>
+      // 入れ忘れがあるとき、その場所を赤い枠で示して、いちばん上の入れ忘れまで画面を動かす。
+      // なぜ：前は「未入力があります」と出るだけで、26項目のどこを飛ばしたか探すのが手間だったから（2026-12-25）
+      function nukeMisete(form) {
+        var miss = [], seen = {};
+        form.querySelectorAll('select[required], input[required]:not([type=radio]), textarea[required]').forEach(function (el) { if (!el.value) miss.push(el); });
+        form.querySelectorAll('input[type=radio][required]').forEach(function (r) {
+          if (seen[r.name]) return; seen[r.name] = 1;
+          if (!form.querySelector('input[name="' + r.name + '"]:checked')) miss.push(r.closest('.check-item-card') || r);
+        });
+        document.querySelectorAll('.nuke').forEach(function (e) { e.classList.remove('nuke'); });
+        miss.forEach(function (e) { e.classList.add('nuke'); });
+        var msg = document.getElementById('msg');
+        if (msg) { msg.style.color = '#d32f2f'; msg.innerText = miss.length ? '赤い枠の所がまだです（あと' + miss.length + 'か所）' : ''; }
+        if (miss[0]) miss[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      document.addEventListener('change', function (e) {
+        var t = e.target; if (!t || !t.closest) return;
+        var c = t.closest('.nuke'); if (c) c.classList.remove('nuke');
+      });
+    </script>
+    <script>
+      // 上の帯に、どの車両の入力かを出す（車両・機械の画面から来たとき）
+      (function () { var c = new URLSearchParams(location.search).get('car'), e = document.getElementById('fCar'); if (c && e) e.textContent = c; })();
+    </script>
+  </body>
+</html>

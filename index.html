@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>車両・機械</title>
+<style>
+  /* 見た目の候補を選ぶための見本。?style=a（設定アプリ風）/ b（昔のiPhone風）/ c（今の見本を詰めた版） */
+  :root {
+    --bg: #f2f2f7; --surface: #ffffff; --line: #c6c6c8; --ink: #000000; --muted: #6c6c70;
+    --accent: #007aff; --bar-bg: rgba(249,249,249,0.94); --bar-ink: #000; --bar-line: #b5b5b9;
+    --seg-bg: #e3e3e8; --seg-on: #ffffff; --seg-on-ink: #000;
+    --insp-ink: #0a6556; --insp-bg: #dff2ee; --oil-ink: #9a4500; --oil-bg: #fdead6;
+    --rep-ink: #1d52b8; --rep-bg: #e2ebfd; --bad-ink: #c5221a; --bad-bg: #fde7e4; --ok-ink: #17703c;
+    --warn-ink: #6f4b00; --warn-bg: #fcefc9;
+    --radius: 10px; --row-pad: 16px;
+  }
+  body[data-style="b"] {
+    --bg: #c9d0d8; --line: #a9abae; --ink: #000; --muted: #4c566c;
+    --accent: #385487; --bar-ink: #fff; --bar-line: #2d3642;
+    --seg-bg: #ffffff; --seg-on: #5b7db3; --seg-on-ink: #fff;
+  }
+  body[data-style="c"] {
+    --bg: #eef1f5; --line: #d9dee6; --ink: #1b222c; --muted: #515b69;
+    --accent: #1d5fc4; --bar-bg: #ffffff; --bar-ink: #1b222c; --bar-line: #d9dee6;
+    --seg-bg: #ffffff; --seg-on: #1b222c; --seg-on-ink: #fff; --radius: 12px;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+    font-size: 15px; line-height: 1.4; -webkit-font-smoothing: antialiased;
+  }
+  body[data-style="b"] { background: repeating-linear-gradient(90deg, #c5ccd4 0 5px, #cbd2d8 5px 7px); }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---- 上のバー ---- */
+  .bar {
+    position: sticky; top: 0; z-index: 5;
+    display: grid; grid-template-columns: 84px 1fr 84px; align-items: center;
+    min-height: 44px; padding: env(safe-area-inset-top) 6px 0;
+    background: var(--bar-bg); color: var(--bar-ink); border-bottom: 0.5px solid var(--bar-line);
+    -webkit-backdrop-filter: saturate(180%) blur(14px); backdrop-filter: saturate(180%) blur(14px);
+  }
+  .bar-title { grid-column: 2; text-align: center; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-back { grid-column: 1; grid-row: 1; justify-self: start; min-height: 44px; padding: 0 8px; background: none; border: none; color: var(--accent); font-size: 17px; white-space: nowrap; }
+  body[data-style="b"] .bar { background: linear-gradient(#b0bccd, #889bb3 50%, #8195af 50%, #6d84a2); border-bottom: 1px solid var(--bar-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body[data-style="b"] .bar-title { font-weight: 700; font-size: 18px; text-shadow: 0 -1px 0 rgba(0,0,0,0.45); }
+  body[data-style="b"] .bar-back {
+    min-height: 30px; margin-left: 2px; padding: 0 10px; color: #fff; font-size: 12px; font-weight: 700;
+    background: linear-gradient(#8ea3c2, #5877a2 50%, #4a6c9b 50%, #4a6c9b); border: 1px solid #2f3f58; border-radius: 5px;
+    text-shadow: 0 -1px 0 rgba(0,0,0,0.4);
+  }
+
+  .page { max-width: 520px; margin: 0 auto; padding: 4px 12px calc(40px + env(safe-area-inset-bottom)); }
+
+  /* ---- まとまり（角の丸い表） ---- */
+  .sec-title { margin: 14px 16px 5px; font-size: 13px; color: var(--muted); }
+  body[data-style="b"] .sec-title { font-size: 15px; font-weight: 700; text-shadow: 0 1px 0 #fff; margin-left: 10px; }
+  body[data-style="c"] .sec-title { font-weight: 700; margin-left: 4px; }
+  .group { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+  body[data-style="b"] .group { border: 1px solid var(--line); }
+  .row {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px;
+    padding: 8px var(--row-pad); background: none; border: none; text-align: left;
+    position: relative;
+  }
+  .row + .row::before, .rec + .rec::before {
+    content: ""; position: absolute; top: 0; left: var(--row-pad); right: 0; border-top: 0.5px solid var(--line);
+  }
+  body[data-style="b"] .row + .row::before, body[data-style="b"] .rec + .rec::before { left: 0; border-top-width: 1px; }
+  button.row:active, .rec-open:active { background: rgba(120,120,128,0.16); }
+  .row .k { flex: none; }
+  .row .v { margin-left: auto; text-align: right; color: var(--muted); }
+  .row .v b { color: var(--ink); font-weight: 400; }
+  body[data-style="b"] .row .k { font-weight: 700; }
+  body[data-style="b"] .row .v, body[data-style="b"] .row .v b { color: var(--accent); }
+  .chev::after { content: "›"; margin-left: auto; padding-left: 8px; color: #b9b9be; font-size: 20px; line-height: 1; }
+  .row.selected { color: var(--accent); font-weight: 600; }
+  .note { padding: 12px var(--row-pad); color: var(--muted); font-size: 14px; }
+
+  /* ---- 切り替え（会社・種別） ---- */
+  .seg { display: flex; gap: 2px; margin: 10px 0 0; padding: 2px; background: var(--seg-bg); border-radius: 9px; }
+  .seg button {
+    flex: 1; min-width: 0; min-height: 44px; padding: 2px; background: none; border: none; border-radius: 7px;
+    font-size: 14px; font-weight: 500; line-height: 1.15;
+  }
+  .seg button small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  .seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--seg-on-ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.14); }
+  .seg button[aria-pressed="true"] small { color: inherit; }
+  body[data-style="b"] .seg { gap: 0; padding: 0; border: 1px solid var(--accent); border-radius: 6px; overflow: hidden; }
+  body[data-style="b"] .seg button { border-radius: 0; color: var(--accent); font-weight: 700; }
+  body[data-style="b"] .seg button + button { border-left: 1px solid var(--accent); }
+  body[data-style="b"] .seg button small { color: inherit; }
+  body[data-style="b"] .seg button[aria-pressed="true"] { background: linear-gradient(#7d9bc8, #4f72aa); color: #fff; box-shadow: inset 0 1px 3px rgba(0,0,0,0.35); }
+  body[data-style="c"] .seg { gap: 6px; padding: 0; background: none; }
+  body[data-style="c"] .seg button { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-weight: 700; }
+  body[data-style="c"] .seg button[aria-pressed="true"] { background: var(--seg-on); border-color: var(--seg-on); box-shadow: none; }
+
+  .search {
+    width: 100%; min-height: 36px; margin-top: 10px; padding: 0 12px;
+    background: var(--seg-bg); border: none; border-radius: 10px; font-size: 16px;
+  }
+  .search::placeholder { color: var(--muted); }
+  body[data-style="b"] .search { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.25); }
+  body[data-style="c"] .search { background: var(--surface); border: 1px solid var(--line); }
+
+  .status { text-align: center; color: var(--muted); padding: 28px 16px; }
+  .status.error { color: var(--bad-ink); }
+  .status button { display: block; margin: 10px auto 0; min-height: 44px; padding: 0 16px; background: none; border: none; color: var(--accent); font-size: 16px; }
+  .warn { margin-top: 8px; padding: 8px 12px; border-radius: var(--radius); background: var(--warn-bg); color: var(--warn-ink); font-size: 13px; }
+
+  /* ---- 記録 ---- */
+  .rec { position: relative; padding: 9px var(--row-pad) 10px; }
+  .rec-l1 { display: flex; align-items: center; gap: 8px; }
+  .rec-date { font-size: 16px; font-weight: 600; }
+  .badge { margin-left: auto; flex: none; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .badge.t-inspection { background: var(--insp-bg); color: var(--insp-ink); }
+  .badge.t-oil { background: var(--oil-bg); color: var(--oil-ink); }
+  .badge.t-report { background: var(--rep-bg); color: var(--rep-ink); }
+  .rec-l2 { margin-top: 1px; font-size: 13px; color: var(--muted); }
+  .rec-l2 .ok { color: var(--ok-ink); font-weight: 600; }
+  .rec-l2 .bad { color: var(--bad-ink); font-weight: 700; }
+  .rec-l2 b { color: var(--ink); font-weight: 600; }
+  .rec-note { margin-top: 4px; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
+  .rec-dup { margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .rec-links { display: flex; gap: 18px; margin: 2px 0 -8px -8px; }
+  .rec-links button, .rec-links a {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px;
+    background: none; border: none; color: var(--accent); font-size: 15px; text-decoration: none;
+  }
+  .items { margin-top: 8px; border-top: 0.5px solid var(--line); }
+  .item { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 0.5px solid var(--line); font-size: 14px; }
+  .item:last-child { border-bottom: none; }
+  .item span:last-child { flex: none; color: var(--ok-ink); font-weight: 600; }
+  .item.ng, .item.ng span:last-child { color: var(--bad-ink); font-weight: 700; }
+  .count-line { margin: 6px 16px 0; font-size: 12px; color: var(--muted); }
+
+  /* 車両の行：絵＋名前＋メーカー＋ナンバー */
+  .row.carrow { min-height: 60px; padding: 5px 12px 5px 6px; gap: 8px; }
+  .carrow .pic { flex: none; width: 70px; height: 48px; object-fit: contain; }
+  .carrow .pic.none { background: none; }
+  .carrow .txt { flex: 1; min-width: 0; }
+  .carrow .nm { display: block; font-size: 16px; font-weight: 700; line-height: 1.25; }
+  .carrow .sb { display: block; font-size: 13px; color: var(--muted); }
+  .plate { flex: none; display: inline-flex; flex-direction: column; align-items: center; padding: 2px 7px 3px; background: #fbfbf7; color: #0b5a33; border: 1.5px solid #0b5a33; border-radius: 5px; font-weight: 700; line-height: 1.1; }
+  .plate .p1 { font-size: 10px; letter-spacing: 0.06em; }
+  .plate .p2 { font-size: 15px; white-space: nowrap; }
+  .plate .p2 small { font-size: 12px; margin-right: 3px; }
+  .plate.kei { background: #f6c700; color: #111; border-color: #111; }
+  .plate.town { color: #1b2a5c; border-color: #1b2a5c; }
+  .carhead { display: flex; align-items: center; gap: 8px; margin: 0 2px 8px; }
+  .carhead img { width: 92px; height: 62px; object-fit: contain; flex: none; }
+  .ch-main { flex: 1; min-width: 0; }
+  .carhead .nm { font-size: 18px; font-weight: 800; line-height: 1.25; }
+  .carhead .sb { font-size: 13px; color: var(--muted); margin-bottom: 3px; }
+  .ch-low { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .shaken { font-size: 12px; line-height: 1.35; color: var(--muted); }
+  .shaken .st { font-size: 11px; }
+  .shaken b { color: var(--ink); font-weight: 600; font-size: 13px; }
+  .shaken .chk { padding: 0 5px; border-radius: 4px; background: var(--warn-bg); color: var(--warn-ink); font-weight: 700; }
+  .mini-title { margin: 0 6px 4px; font-size: 12px; color: var(--muted); }
+  .acts { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 6px; }
+  .acts a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px 6px; background: var(--surface); border-radius: 12px; font-size: 14px; font-weight: 700; color: var(--ink); text-decoration: none; text-align: center; transition: transform 160ms cubic-bezier(0.23,1,0.32,1); }
+  .acts a:active { transform: scale(0.97); }
+  .acts a.main { background: var(--accent); color: #fff; }
+
+  /* ---- ホーム（会社を選ぶ前の顔） ---- */
+  body.home .bar { display: none; }
+  /* 上は低く詰める（2026-12-25 平川さん「上をきゅっと」）：題と台数を1行に、絵は48px、会社は4つ横並び */
+  .hero { display: grid; grid-template-columns: 1fr auto; align-items: end; margin: -4px -12px 0; padding: calc(12px + env(safe-area-inset-top)) 16px 0; background: #14171c; color: #fff; overflow: hidden; border-radius: 0 0 18px 18px; }
+  .hero-day { grid-column: 1 / -1; margin: 0; font-size: 12px; color: #9aa3b0; }
+  .hero h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 0.02em; line-height: 1.25; }
+  .hero-sub { margin: 0 0 3px; font-size: 13px; color: #c5ccd6; }
+  .hero-sub b { margin: 0 2px; font-size: 18px; font-weight: 700; color: #fff; }
+  .lineup { grid-column: 1 / -1; margin: 6px -16px 0; height: 58px; background: linear-gradient(#14171c 0 66%, #262a31 66% 100%); }
+  /* 車の列は1枚の絵（img/narabi.webp・15台）を横に流す */
+  .lineup-track { width: 2592px; height: 58px; background: url(img/narabi.webp) 0 6px / 1296px 48px repeat-x; animation: nagare 55s linear infinite; }
+  @keyframes nagare { to { transform: translateX(-1296px); } }
+  /* ホーム画面のアイコンから開いたとき、時計の裏を帯と同じ色で塗る（iOS26の曇り対策） */
+  .topfill { display: none; }
+  @media (display-mode: standalone) { body.home .topfill { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 6; height: max(12px, env(safe-area-inset-top)); background: #14171c; } }
+  @media (prefers-reduced-motion: reduce) { .lineup-track { animation: none; } }
+
+  .cos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+  .co {
+    display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: 58px; padding: 8px 4px 7px 8px;
+    background: var(--surface); border: none; border-radius: 12px; text-align: left;
+    transition: transform 160ms cubic-bezier(0.23,1,0.32,1), background-color 160ms cubic-bezier(0.23,1,0.32,1);
+  }
+  .co:active { transform: scale(0.97); }
+  .co-name { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .co-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--co); }
+  .co-num { margin-top: auto; font-size: 20px; font-weight: 800; line-height: 1.15; }
+  .co-num small { margin-left: 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .co-sub { display: none; }
+  .co.none .co-num { font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.9; }
+  @media (max-width: 340px) { .co-dot { display: none; } }
+  .co[aria-pressed="true"] { background: var(--co); color: #fff; }
+  .co[aria-pressed="true"] .co-dot { background: #fff; }
+  .co[aria-pressed="true"] .co-num, .co[aria-pressed="true"] .co-num small, .co[aria-pressed="true"] .co-sub { color: #fff; }
+
+  /* 読み込み中の画面（走査）：方眼の上を光の線が上から下へなぞる */
+  /* 読み込み中＝点の波（真ん中から外へ順に光る。四隅は会社の4色）。2026-12-25 走査から入れ替え。前の走査は index_sousa_2026-12-25.html */
+  .yomi { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; place-content: center; overflow: hidden; background: #14171c; transition: opacity .25s cubic-bezier(0.23,1,0.32,1); }
+  .yomi[hidden] { display: none; }
+  .yomi.out { opacity: 0; pointer-events: none; }
+  .yomi-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: min(4vw, 18px); }
+  .yomi-dots i { width: min(2.6vw, 12px); height: min(2.6vw, 12px); border-radius: 50%; background: var(--c, #f2f3f5); animation: nami 1.7s ease-in-out infinite; animation-delay: var(--d); }
+  .yomi p, .yomi-r p { margin: 0; color: #f2f3f5; font-size: 14px; letter-spacing: .2em; opacity: .78; text-align: center; }
+  .yomi p { margin-top: min(9vw, 40px); }
+  @keyframes nami { 0%, 100% { transform: scale(.4); opacity: .22 } 35% { transform: scale(1.35); opacity: 1 } 70% { transform: scale(.4); opacity: .22 } }
+  /* 履歴の読み込み：枠が横長なので、点も横長（13×5）に並べる */
+  .yomi-r { height: 220px; margin: 12px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; place-content: center; background: #14171c; }
+  .yomi-r[hidden] { display: none; }
+  .yomi-r .yomi-dots { grid-template-columns: repeat(13, 1fr); gap: 12px; }
+  .yomi-r .yomi-dots i { width: 8px; height: 8px; }
+  .yomi-r p { margin-top: 22px; }
+  @media (prefers-reduced-motion: reduce) { .yomi-dots i { animation: none; opacity: .7; } }
+</style>
+</head>
+<body>
+<div class="topfill"></div>
+<div class="yomi" id="yomi" role="status"><div class="yomi-dots" data-w="7" data-h="7" aria-hidden="true"></div><p>一覧を読み込んでいます</p></div>
+<script>
+  // 点を並べる。真ん中からの距離で光る順をずらす。真ん中の十字は白、四隅は会社の色（左上=北里 右上=合原 左下=緒方 右下=内田）
+  function yomiDots(box) {
+    var w = +box.dataset.w, h = +box.dataset.h, cx = (w - 1) / 2, cy = (h - 1) / 2, cols = ['#4C8FDB', '#E0506A', '#4FB37A', '#D9B02A'];
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var i = document.createElement('i');
+      i.style.setProperty('--d', (Math.hypot(x - cx, y - cy) * 0.13).toFixed(2) + 's');
+      if (x !== cx && y !== cy) i.style.setProperty('--c', cols[(y > cy ? 2 : 0) + (x > cx ? 1 : 0)]);
+      box.appendChild(i);
+    }
+  }
+  yomiDots(document.querySelector('#yomi .yomi-dots'));
+</script>
+<script>try { if (localStorage.getItem('sharyo-ichiran-v1')) document.getElementById('yomi').hidden = true; } catch (e) {}</script>
+<header class="bar">
+  <button type="button" class="bar-back" id="barBack" onclick="openPicker()" hidden>‹ 一覧</button>
+  <div class="bar-title" id="barTitle">車両・機械</div>
+</header>
+
+<main class="page">
+  <section id="picker">
+    <div class="hero">
+      <p class="hero-day num" id="heroDay"></p>
+      <h1>車両・機械</h1>
+      <p class="hero-sub num" id="heroSub"></p>
+      <div class="lineup" aria-hidden="true"><div class="lineup-track" id="lineup"></div></div>
+    </div>
+    <div class="cos" id="companySeg" role="group" aria-label="会社"></div>
+    <input type="text" class="search" id="carInput" placeholder="名前・ナンバーでしぼる" aria-label="車両・機械名でしぼる" oninput="renderCarList()" autocomplete="off" hidden>
+    <div id="carList"></div>
+  </section>
+
+  <div id="status" class="status" hidden></div>
+
+  <section id="carTop" hidden>
+    <div class="carhead">
+      <img id="chImg" alt="">
+      <div class="ch-main">
+        <div class="nm" id="chName"></div>
+        <div class="sb" id="chSub"></div>
+        <div class="ch-low">
+          <span id="chPlate"></span>
+          <div class="shaken num" id="shakenRow" hidden>
+            <div class="st" id="shakenTitle">車検</div>
+            <div><span id="shakenPrevLabel">前回</span> <b id="shakenPrev">-</b></div>
+            <div><span id="shakenNextLabel">次回</span> <b id="shakenNext">-</b> <span class="chk" id="shakenNote" hidden>要確認</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mini-title">点検・報告する</div>
+    <div class="acts">
+      <a class="main" data-form="nichijo/" href="nichijo/">日常点検</a>
+      <a data-form="oil/" href="oil/">オイル交換</a>
+      <a data-form="shuri/" href="shuri/">修理・報告</a>
+    </div>
+  </section>
+
+  <div class="yomi-r" id="yomiRireki" role="status" hidden><div class="yomi-dots" data-w="13" data-h="5" aria-hidden="true"></div><p>履歴を読み込んでいます</p></div>
+  <script>yomiDots(document.querySelector('#yomiRireki .yomi-dots'));</script>
+
+  <section id="historyBox" hidden>
+    <div id="latest" hidden></div>
+    <div class="mini-title" style="margin-top:12px">これまでの記録</div>
+    <div class="seg" id="filter" role="group" aria-label="表示する記録" style="margin-top:0"></div>
+    <input type="text" class="search" id="filterInput" placeholder="点検者・メモ・項目名でしぼる" aria-label="履歴の中をしぼる" oninput="onFilterChange()" autocomplete="off" hidden>
+    <div class="count-line num" id="countLine"></div>
+    <div class="group" id="list" style="margin-top:10px"></div>
+    <div class="group" style="margin-top:10px" id="moreWrap" hidden>
+      <button type="button" class="row" id="moreBtn" onclick="showMore()" style="justify-content:center;color:var(--accent)"></button>
+    </div>
+  </section>
+</main>
+
+<script>
+  document.body.dataset.style = 'a';
+
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbxOCvDOouxKAzfA1BcdKjC8TzYrL7RHMIHNndg8CrPbA5eBHXA46l3KBK-YPkphXuY/exec";
+  const PAGE_SIZE = 10, DUP_MS = 10 * 60 * 1000, SEARCH_FROM = 8;
+  const TYPES = [
+    { key: 'inspection', short: '点検', label: '日常点検' },
+    { key: 'oil', short: 'オイル', label: 'オイル' },
+    { key: 'report', short: '報告', label: '報告' }
+  ];
+  const TITLE = '車両・機械';
+
+  let companyData = {}, company = '', selectedCar = '', currentHistory = [], totalCount = 0;
+  let showCount = PAGE_SIZE, typeFilter = 'all', requestSeq = 0;
+  const $ = function (id) { return document.getElementById(id); };
+
+  function callGas(payload) {
+    return fetch(GAS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) })
+      .then(function (res) { return res.json(); });
+  }
+  function remember(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function recall(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+
+  // ホームに並べる会社（色は帳場の --brand-K/A/O/U と同じ）。台帳に無い会社は「まだ登録がありません」と出す
+  const COMPANIES = [
+    { name: '北里道路', color: '#1E528C' }, { name: '合原技建', color: '#B3263E' },
+    { name: '緒方工業', color: '#2E7D4F' }, { name: '内田土木', color: '#A88200' }
+  ];
+  let loaded = false;
+
+  function companyDefs() {
+    const defs = COMPANIES.slice();
+    Object.keys(companyData).forEach(function (n) {
+      if (!defs.some(function (d) { return d.name === n; })) defs.push({ name: n, color: '#3a4250' });
+    });
+    return defs;
+  }
+  function countOf(name) {
+    const cars = (companyData[name] || {}).cars;
+    if (!cars) return null;
+    const seen = {}, per = [];
+    let total = 0;
+    Object.keys(cars).forEach(function (cat) {
+      let n = 0;
+      cars[cat].forEach(function (c) { if (!seen[c]) { seen[c] = true; n++; } });
+      if (n) per.push(cat + n);
+      total += n;
+    });
+    return { total: total, sub: per.join('・') };
+  }
+  function renderHome() {
+    const d = new Date();
+    $('heroDay').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日（' + WEEK[d.getDay()] + '）';
+    const defs = companyDefs();
+    let all = 0;
+    const el = $('companySeg');
+    el.innerHTML = '';
+    defs.forEach(function (c) {
+      const k = countOf(c.name);
+      if (k) all += k.total;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'co' + (k ? '' : ' none');
+      b.style.setProperty('--co', c.color);
+      b.setAttribute('aria-pressed', c.name === company ? 'true' : 'false');
+      b.innerHTML = '<span class="co-name"><span class="co-dot"></span>' + esc(c.name) + '</span>' +
+        (k ? '<span class="co-num num">' + k.total + '<small>台</small></span><span class="co-sub num">' + esc(k.sub) + '</span>'
+           : '<span class="co-num">' + (loaded ? '準備中' : '…') + '</span>');
+      b.onclick = function () { setCompany(c.name); };
+      el.appendChild(b);
+    });
+    $('heroSub').innerHTML = loaded ? '全部で <b>' + all + '</b>台' : '';
+  }
+
+  // 通知やNotionのリンク（?car=）から来たときは、ホームを見せずにその車両へ進む
+  const FROM_LINK = !!new URLSearchParams(location.search).get('car');
+  document.addEventListener('DOMContentLoaded', function () {
+    if (FROM_LINK) $('picker').hidden = true; else document.body.classList.add('home');
+    renderHome(); loadCompanies();
+  });
+
+  // 一覧の控え：前回の一覧を携帯に残し、次はそれをすぐ出す。裏で新しい物を取り、違っていたら入れ替える
+  // なぜ：台帳（GAS）の返事に2〜3秒かかり、毎日開く人が毎回それを待つことになるから
+  const HIKAE_KEY = 'sharyo-ichiran-v1';
+  // 初めて開く携帯は北里道路を選んだ状態で始める（2026-12-25 平川さん）。前に選んだ会社を覚えていればそちらを優先
+  const DEFAULT_COMPANY = '北里道路';
+  function readHikae() {
+    try { const o = JSON.parse(localStorage.getItem(HIKAE_KEY) || 'null'); return (o && o.data && typeof o.data === 'object') ? o.data : null; } catch (e) { return null; }
+  }
+  function saveHikae(data) { try { localStorage.setItem(HIKAE_KEY, JSON.stringify({ t: Date.now(), data: data })); } catch (e) {} }
+
+  // 一覧を最初に画面へ出す（控えからでも、台帳からでも同じ動き）
+  function showCompanies(data) {
+    companyData = data;
+    loaded = true;
+    yomi(false);
+    setStatus('');
+    const carParam = new URLSearchParams(location.search).get('car');
+    if (carParam) {
+      const found = findCompanyForCar(carParam);
+      if (found) { setCompany(found); selectCar(carParam); return; }
+      $('picker').hidden = false; document.body.classList.add('home');
+      setCompany(recall('sharyo-company') || DEFAULT_COMPANY);
+      $('carList').insertAdjacentHTML('afterbegin', '<div class="note">「' + esc(carParam) + '」は一覧にありません。下から選んでください。</div>');
+      return;
+    }
+    setCompany(recall('sharyo-company') || DEFAULT_COMPANY);
+  }
+
+  function loadCompanies() {
+    if (!loaded) {
+      const hikae = readHikae();
+      const carParam = new URLSearchParams(location.search).get('car');
+      // リンクの車が控えに無いとき（足したばかりの車）は、控えを使わず台帳の返事を待つ
+      if (hikae && !(carParam && !findCompanyForCar(carParam, hikae))) showCompanies(hikae);
+      else yomi(true);
+    }
+    callGas({ action: "companyData" }).then(function (res) {
+      if (!res.ok) throw new Error(res.message);
+      const fresh = res.data || {};
+      saveHikae(fresh);
+      if (!loaded) { showCompanies(fresh); return; }
+      if (JSON.stringify(fresh) === JSON.stringify(companyData)) return;
+      // 控えと違っていた：見ている画面は動かさず、中身だけ新しくする
+      companyData = fresh;
+      renderHome();
+      if (document.body.classList.contains('home')) {
+        $('carInput').hidden = !company || !companyData[company];
+        renderCarList();
+      }
+    }).catch(function () {
+      if (loaded) return; // 控えで出せているときは、電波が悪くても何も言わない
+      yomi(false);
+      setStatus('一覧を読み込めませんでした。電波の良い所でもう一度お試しください。', true, loadCompanies);
+    });
+  }
+
+  // 読み込み中の画面を出す・消す（消すときは0.25秒でふわっと）
+  function yomi(on) {
+    const el = $('yomi');
+    if (on) { setStatus(''); el.hidden = false; el.classList.remove('out'); return; }
+    el.classList.add('out');
+    setTimeout(function () { if (el.classList.contains('out')) el.hidden = true; }, 260);
+  }
+
+  function findCompanyForCar(name, data) {
+    data = data || companyData;
+    for (const c in data) {
+      const cars = (data[c] || {}).cars || {};
+      for (const cat in cars) { if (cars[cat].indexOf(name) !== -1) return c; }
+    }
+    return '';
+  }
+
+  function setStatus(text, isError, retry) {
+    const el = $('status');
+    el.innerHTML = '';
+    if (!text) { el.hidden = true; return; }
+    el.hidden = false;
+    el.className = 'status' + (isError ? ' error' : '');
+    el.appendChild(document.createTextNode(text));
+    if (retry) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'もう一度読み込む'; b.onclick = retry;
+      el.appendChild(b);
+    }
+  }
+
+  function seg(el, defs, current, onPick) {
+    el.innerHTML = '';
+    defs.forEach(function (d) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', d.key === current ? 'true' : 'false');
+      b.innerHTML = esc(d.label) + (d.sub != null ? '<small class="num">' + esc(d.sub) + '</small>' : '');
+      b.onclick = function () { onPick(d.key); };
+      el.appendChild(b);
+    });
+  }
+
+  function setCompany(name) {
+    if (!companyDefs().some(function (d) { return d.name === name; })) name = '';
+    company = name;
+    if (name && companyData[name]) remember('sharyo-company', name);
+    $('carInput').value = '';
+    $('carInput').hidden = !name || !companyData[name];
+    renderHome();
+    renderCarList();
+  }
+
+  function norm(s) {
+    return String(s || '').replace(/[Ａ-Ｚａ-ｚ０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
+      .replace(/[\s　]+/g, '').toLowerCase();
+  }
+
+  function renderCarList() {
+    const listEl = $('carList');
+    listEl.innerHTML = '';
+    if (!company) { listEl.innerHTML = loaded ? '<div class="note">会社を選ぶと、車両・機械の一覧が出ます。</div>' : ''; return; }
+    if (!companyData[company]) { listEl.innerHTML = '<div class="note">' + esc(company) + 'の車両・機械は、まだ登録がありません。車両管理台帳に入ると、ここに並びます。</div>'; return; }
+    const keyword = norm($('carInput').value);
+    const cars = (companyData[company] || {}).cars || {};
+    const seen = {};
+    let shown = 0;
+    Object.keys(cars).forEach(function (cat) {
+      const names = cars[cat].filter(function (n) {
+        if (seen[n]) return false;
+        seen[n] = true;
+        const v = carView(n);
+        return !keyword || norm(n + v.name + v.sub).indexOf(keyword) !== -1;
+      });
+      if (!names.length) return;
+      const t = document.createElement('div');
+      t.className = 'sec-title';
+      t.textContent = cat + '（' + names.length + '）';
+      listEl.appendChild(t);
+      const g = document.createElement('div');
+      g.className = 'group';
+      names.forEach(function (n) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const v = carView(n);
+        b.className = 'row carrow' + (n === selectedCar ? ' selected' : '');
+        b.innerHTML = (v.pic ? '<img class="pic" src="img/' + v.pic + '.png" alt="" loading="lazy">' : '<span class="pic none"></span>') +
+          '<span class="txt"><span class="nm">' + esc(v.name) + '</span>' + (v.sub ? '<span class="sb">' + esc(v.sub) + '</span>' : '') + '</span>' + plateHtml(v.no);
+        b.onclick = function () { selectCar(n); };
+        g.appendChild(b);
+        shown++;
+      });
+      listEl.appendChild(g);
+    });
+    if (!shown) listEl.innerHTML = '<div class="note">「' + esc($('carInput').value) + '」に合う車両・機械がありません。文字を減らしてみてください。</div>';
+  }
+
+  // 台帳の名前は変えず、見せ方だけそろえる対応表（鍵＝台帳の今の名前を詰めた物）。表に無い名前はそのまま出す
+  const CAR_VIEW = {"サクシード400て3555": ["サクシード", "トヨタ", "car"], "カムリ330そ743": ["カムリ", "トヨタ", "car"], "プレマシー301ほ2364": ["プレマシー", "マツダ", "suv"], "ヴィッツ501み1301": ["ヴィッツ", "トヨタ", "car"], "2tダンプエルフ400さ7801": ["2tダンプ", "いすゞ エルフ", "dump"], "3tダンプ400と2394": ["3tダンプ", "日野", "dump"], "軽トラ(キャブオーバ)480う7618": ["軽トラ", "スバル", "kei"], "3tダンプ400に9080": ["3tダンプ", "三菱", "dump"], "2tダンプ400ぬ7566": ["2tダンプ", "いすゞ", "dump"], "軽トラ480ま1254": ["軽トラ", "ダイハツ", "kei"], "グレーダmg230": ["グレーダ", "三菱 MG230", "grader"], "タイヤローラーcp220-3": ["タイヤローラー", "日立 CP220-3", "tire"], "ロード・ローラcs125-3": ["ロードローラー", "日立 CS125-3", "roller"], "アスファルト・フィニッシャ60": ["フィニッシャー 6m", "住友", "paver"], "アスファルト・フィニッシャミニ": ["ミニフィニッシャー", "住友", "paver"], "ミニバックホー(0.15)": ["バックホウ 0.15", "クボタ", "exc"], "タイヤローラーhitachi": ["タイヤローラー", "日立", "tire"], "リフト": ["リフト", "", "fork"], "2.5tコンバインドローラー": ["コンバインドローラー 2.5t", "サカイ", "roller"], "ハンドガイドローラ": ["ハンドガイドローラー", "サカイ", "hand"], "油圧ショベルpc78us": ["バックホウ", "コマツ PC78US", "exc"], "バックホウ(0.2m3)": ["バックホウ 0.2", "ヤンマー", "exc"], "ハンドガイドローラmrh-600ds": ["ハンドガイドローラー", "三笠 MRH-600DS", "hand"], "アスファルトフィニッシャー000る719": ["フィニッシャー", "HANTA", "paver"], "ディズルークス583な5335": ["デイズルークス", "日産", "kcar"], "エクシーガ301て2733": ["エクシーガ", "スバル", "suv"], "キャンバス582く492": ["キャンバス", "ダイハツ", "kcar"], "3tダンプ400て8331": ["3tダンプ", "いすゞ", "dump"], "4tダンプ100せ4476": ["4tダンプ", "日野", "dump"], "3t4wdダンプ400と3593": ["3tダンプ 4WD", "いすゞ", "dump"], "4tダンプ100た92": ["4tダンプ", "いすゞ", "dump"], "軽トラシルバー480に9662": ["軽トラ", "ダイハツ シルバー", "kei"], "パジェロ(除雪)100せ4792": ["パジェロ（除雪）", "三菱", "suv"], "軽バン黄色480ね3246": ["軽バン", "日産 黄色", "van"], "ユニック(キャブオーバ)100は5067": ["ユニック", "日野", "unic"], "ショベルローダ000る382": ["ショベルローダ", "日立", "loader"], "油圧ショベル313c": ["バックホウ", "CAT 313C", "exc"], "ミニショベル(クローラ式)u-55-6": ["バックホウ", "クボタ U-55-6", "exc"], "ミニバックホゥu-55-6ergx": ["バックホウ", "クボタ U-55-6ERGX", "exc"], "ミニショベルpc55mr-5": ["バックホウ", "コマツ PC55MR-5", "exc"], "油圧ショベルpc128us-10": ["バックホウ", "コマツ PC128US-10", "exc"]};
+  function carKey(s) { return String(s || '').normalize('NFKC').replace(/[\s　]+/g, '').toLowerCase(); }
+  function carView(n) {
+    const m = String(n).normalize('NFKC').match(/(南小国町?.\d+|\d{2,3}[ぁ-ん]\d{1,4})\s*$/);
+    const no = m ? m[1] : '';
+    const e = CAR_VIEW[carKey(n)];
+    if (e) return { name: e[0], sub: e[1], pic: e[2], no: no };
+    return { name: no ? String(n).normalize('NFKC').replace(no, '').trim() : n, sub: '', pic: '', no: no };
+  }
+  // 「400て8331」→ 上「熊本 400」下「て 83-31」（本物のナンバーと同じ並び）
+  function plateHtml(no) {
+    if (!no) return '';
+    let m = no.match(/^(南小国町?)(.)(\d+)$/);
+    if (m) return '<span class="plate town"><span class="p1">南小国町</span><span class="p2 num"><small>' + m[2] + '</small>' + m[3] + '</span></span>';
+    m = no.match(/^(\d+)(.)(\d+)$/);
+    if (!m) return '';
+    const d = ('・・・・' + m[3]).slice(-4);
+    const kei = /^[45]8\d$/.test(m[1]);
+    return '<span class="plate' + (kei ? ' kei' : '') + '"><span class="p1 num">熊本 ' + m[1] + '</span><span class="p2 num"><small>' + m[2] + '</small>' + d.slice(0, 2) + (d[1] === '・' ? ' ' : '-') + d.slice(2) + '</span></span>';
+  }
+  function showCarTop(name) {
+    const v = carView(name);
+    $('chImg').hidden = !v.pic;
+    if (v.pic) $('chImg').src = 'img/' + v.pic + '.png';
+    $('chName').textContent = v.name;
+    $('chSub').textContent = [findCompanyForCar(name), v.sub].filter(Boolean).join('　');
+    $('chPlate').innerHTML = plateHtml(v.no);
+    $('carTop').hidden = false;
+  }
+
+  function selectCar(name) {
+    selectedCar = name;
+    $('shakenRow').hidden = true;
+    showCarTop(name);
+    try { history.replaceState(null, '', location.pathname + '?car=' + encodeURIComponent(name)); } catch (e) {}
+    // 入力フォームへ、会社と車両（台帳の名前のまま）を渡す。フォームは同じサイトの中（nichijo/ oil/ shuri/）
+    const qs = '?company=' + encodeURIComponent(findCompanyForCar(name) || '') + '&car=' + encodeURIComponent(name);
+    document.querySelectorAll('.acts a[data-form]').forEach(function (a) { a.href = a.dataset.form + qs; });
+    $('barTitle').textContent = carView(name).name;
+    $('barBack').hidden = false;
+    $('picker').hidden = true;
+    document.body.classList.remove('home');
+    window.scrollTo(0, 0);
+    loadHistory(name);
+  }
+
+  function openPicker() {
+    requestSeq++;
+    $('barTitle').textContent = TITLE;
+    $('carTop').hidden = true;
+    $('barBack').hidden = true;
+    $('historyBox').hidden = true;
+    $('yomiRireki').hidden = true;
+    setStatus('');
+    $('picker').hidden = false;
+    document.body.classList.add('home');
+    renderCarList();
+    window.scrollTo(0, 0);
+  }
+
+  function loadHistory(car) {
+    const mySeq = ++requestSeq;
+    $('historyBox').hidden = true;
+    setStatus('');
+    $('yomiRireki').hidden = false;
+    callGas({ action: "history", car: car }).then(function (res) {
+      if (mySeq !== requestSeq) return;
+      if (!res.ok) throw new Error(res.message);
+      const data = res.data || {};
+      currentHistory = data.records || [];
+      totalCount = data.totalCount || currentHistory.length;
+      showCount = PAGE_SIZE; typeFilter = 'all';
+      $('filterInput').value = '';
+      $('filterInput').hidden = currentHistory.length < SEARCH_FROM;
+      $('yomiRireki').hidden = true;
+      renderShaken(data.vehicleInfo || {});
+      renderLatest();
+      $('historyBox').hidden = false;
+      render();
+    }).catch(function () {
+      if (mySeq !== requestSeq) return;
+      $('yomiRireki').hidden = true;
+      setStatus('履歴を読み込めませんでした。電波の良い所でもう一度お試しください。', true, function () { loadHistory(car); });
+    });
+  }
+
+  function renderShaken(vi) {
+    const row = $('shakenRow');
+    if (!(vi.shakenPrev || vi.shakenNext)) { row.hidden = true; return; }
+    const title = (vi.title || '').replace(/^[^0-9A-Za-z぀-ヿ一-鿿]+/, '').trim();
+    $('shakenTitle').textContent = (title || '車検').replace(/情報$/, '');
+    $('shakenPrevLabel').textContent = vi.prevLabel || '前回';
+    $('shakenNextLabel').textContent = vi.nextLabel || '次回';
+    $('shakenPrev').textContent = vi.shakenPrev || '-';
+    $('shakenNext').textContent = vi.shakenNext || '-';
+    const note = $('shakenNote');
+    const next = vi.shakenNext ? new Date(String(vi.shakenNext).replace(/-/g, '/')) : null;
+    if (next && !isNaN(next.getTime()) && next.getTime() < startOfToday()) {
+      note.title = '次回の日付が過ぎています。台帳の日付が古いままかもしれません。';
+      note.hidden = false;
+    } else { note.hidden = true; }
+    row.hidden = false;
+  }
+
+  function renderLatest() {
+    const el = $('latest');
+    el.innerHTML = '';
+    TYPES.forEach(function (t) {
+      const r = currentHistory.filter(function (x) { return x.type === t.key; })[0];
+      const row = document.createElement('div');
+      row.className = 'row';
+      let v = '記録なし';
+      if (r) {
+        v = '<b>' + fmtDay(r.date) + '</b>　' + esc(agoText(r.date));
+        if (t.key === 'oil' && r.mileage !== '' && r.mileage != null) v += '<br>メーター ' + fmtNum(r.mileage);
+      }
+      row.innerHTML = '<span class="k">' + t.label + '</span><span class="v num">' + v + '</span>';
+      el.appendChild(row);
+    });
+  }
+
+  function setTypeFilter(key) { typeFilter = key; showCount = PAGE_SIZE; render(); }
+  function onFilterChange() { showCount = PAGE_SIZE; render(); }
+  function showMore() { showCount += PAGE_SIZE; render(); }
+
+  function groupDuplicates(records) {
+    const groups = [];
+    records.forEach(function (r) {
+      const sig = [r.type, r.staff, r.summary, r.note, r.mileage, r.quantity, r.photoUrl,
+                   (r.items || []).map(function (i) { return i.result; }).join('|')].join('\u0001');
+      const t = new Date(r.date).getTime();
+      const last = groups[groups.length - 1];
+      if (last && last.sig === sig && !isNaN(t) && Math.abs(last.t - t) <= DUP_MS) { last.count++; last.t = t; return; }
+      groups.push({ rec: r, sig: sig, t: t, count: 1 });
+    });
+    return groups;
+  }
+
+  function render() {
+    const defs = [{ key: 'all', label: 'すべて', sub: currentHistory.length + '件' }].concat(TYPES.map(function (t) {
+      return { key: t.key, label: t.short, sub: currentHistory.filter(function (r) { return r.type === t.key; }).length + '件' };
+    }));
+    seg($('filter'), defs, typeFilter, setTypeFilter);
+
+    const keyword = $('filterInput').hidden ? '' : $('filterInput').value.trim().toLowerCase();
+    const listEl = $('list');
+    listEl.innerHTML = '';
+    const filtered = currentHistory.filter(function (r) {
+      if (typeFilter !== 'all' && r.type !== typeFilter) return false;
+      if (!keyword) return true;
+      const items = (r.items || []).map(function (i) { return i.name; }).join(' ');
+      return [r.staff, r.summary, r.note, r.typeLabel, (r.abnormalItems || []).join(' '), items].join(' ').toLowerCase().indexOf(keyword) !== -1;
+    });
+    const groups = groupDuplicates(filtered);
+
+    $('countLine').textContent = totalCount > currentHistory.length
+      ? '記録は全部で' + totalCount + '件。新しい' + currentHistory.length + '件までを表示しています。' : '';
+
+    if (!groups.length) {
+      let text;
+      if (keyword) text = '「' + $('filterInput').value.trim() + '」に合う記録がありません。';
+      else if (!currentHistory.length) text = 'この車両・機械の記録は、まだありません。';
+      else if (typeFilter === 'oil') text = 'オイル交換の記録は、まだありません。';
+      else if (typeFilter === 'report') text = '報告の記録は、まだありません。';
+      else text = '日常点検の記録は、まだありません。';
+      listEl.innerHTML = '<div class="note" style="text-align:center;padding:24px 16px">' + esc(text) + '</div>';
+      $('moreWrap').hidden = true;
+      return;
+    }
+    groups.slice(0, showCount).forEach(function (g) { listEl.appendChild(recordRow(g.rec, g.count)); });
+    if (groups.length > showCount) {
+      $('moreWrap').hidden = false;
+      $('moreBtn').textContent = '前の記録を見る（残り' + (groups.length - showCount) + '件）';
+    } else { $('moreWrap').hidden = true; }
+  }
+
+  function recordRow(r, dupCount) {
+    const el = document.createElement('article');
+    el.className = 'rec';
+    const bad = r.type === 'inspection' && r.abnormalItems && r.abnormalItems.length > 0;
+    const staff = esc(String(r.staff || '').replace(/[\s　]+/g, ' ').trim() || '点検者の記入なし');
+    const short = { inspection: '日常点検', oil: 'オイル', report: '報告' }[r.type] || r.typeLabel || '';
+
+    let l2 = staff, note = '';
+    if (r.type === 'inspection') {
+      const n = (r.items || []).length;
+      l2 += '　' + (bad ? '<span class="bad">異常：' + esc(r.abnormalItems.join('、')) + '</span>'
+                        : '<span class="ok">' + (n ? '全' + n + '項目 良好' : esc(r.summary || '')) + '</span>');
+      if (r.note && r.note !== r.summary) note = r.note;
+    } else if (r.type === 'oil') {
+      l2 += '　メーター <b>' + fmtNum(r.mileage) + '</b>　数量 <b>' + fmtNum(r.quantity) + 'ℓ</b>';
+      note = r.note || '';
+    } else {
+      note = r.note || r.summary || '';
+    }
+
+    let html = '<div class="rec-l1"><span class="rec-date num">' + fmtDate(r.date) + '</span>' +
+               '<span class="badge t-' + esc(r.type) + '">' + esc(short) + '</span></div>' +
+               '<div class="rec-l2 num">' + l2 + '</div>';
+    if (note) html += '<div class="rec-note">' + esc(note) + '</div>';
+    if (dupCount > 1) html += '<div class="rec-dup">同じ内容が続けて' + dupCount + '回送られています。</div>';
+
+    let links = '';
+    if (r.type === 'inspection' && r.items && r.items.length) links += '<button type="button" aria-expanded="false" onclick="toggleDetail(this)">点検の内容を見る</button>';
+    if (r.photoUrl) links += '<a href="' + esc(r.photoUrl) + '" target="_blank" rel="noopener">写真を見る</a>';
+    if (links) html += '<div class="rec-links">' + links + '</div>';
+
+    if (r.type === 'inspection' && r.items && r.items.length) {
+      const sorted = r.items.slice().sort(function (a, b) { return (a.result === '良好') - (b.result === '良好'); });
+      html += '<div class="items" hidden>' + sorted.map(function (it) {
+        return '<div class="item' + (it.result === '良好' ? '' : ' ng') + '"><span>' + esc(it.name) + '</span><span>' + esc(it.result || '-') + '</span></div>';
+      }).join('') + '</div>';
+    }
+    el.innerHTML = html;
+    return el;
+  }
+
+  function toggleDetail(btn) {
+    const box = btn.closest('.rec').querySelector('.items');
+    const open = box.hidden;
+    box.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.textContent = open ? '点検の内容を閉じる' : '点検の内容を見る';
+  }
+
+  const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+  function p2(n) { return n < 10 ? '0' + n : '' + n; }
+  function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function fmtDay(iso) {
+    const d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return esc(iso || '日付不明');
+    return d.getFullYear() + '/' + p2(d.getMonth() + 1) + '/' + p2(d.getDate()) + '(' + WEEK[d.getDay()] + ')';
+  }
+  function fmtDate(iso) {
+    const d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return esc(iso || '日付不明');
+    return fmtDay(iso) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
+  function agoText(iso) {
+    const d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return '';
+    d.setHours(0, 0, 0, 0);
+    const days = Math.round((startOfToday() - d.getTime()) / 86400000);
+    if (days <= 0) return '今日';
+    if (days === 1) return '昨日';
+    if (days < 60) return days + '日前';
+    if (days < 365) return Math.floor(days / 30) + 'か月前';
+    return Math.floor(days / 365) + '年前';
+  }
+  function fmtNum(v) {
+    if (v === '' || v == null) return '-';
+    const n = Number(v);
+    if (isNaN(n)) return esc(v);
+    return n.toLocaleString('ja-JP', { maximumFractionDigits: 1 });
+  }
+  function esc(s) {
+    return (s == null ? '' : s).toString().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+</script>
+</body>
+</html>
