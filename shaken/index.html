@@ -24,13 +24,6 @@
   .seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
   .seg + .seg { margin-top: 8px; }
   /* いちばん上：次に来る1台 */
-  .next { margin-top: 14px; padding: 18px 16px; border-radius: 14px; background: #14171c; color: #f2f3f5; display: block; text-decoration: none; }
-  .next small { display: block; font-size: 13px; opacity: .7; }
-  .next .who { margin-top: 4px; font-size: 20px; font-weight: 700; }
-  .next .when { margin-top: 10px; display: flex; align-items: baseline; gap: 10px; }
-  .next .days { font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
-  .next .days em { font-style: normal; font-size: 16px; font-weight: 600; margin-left: 4px; }
-  .next .date { font-size: 15px; opacity: .8; }
   /* 12か月の帯：その月に何台あるか */
   .months { margin-top: 14px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
   .months button { min-height: 52px; padding: 4px 0; border: 0; border-radius: 10px; background: var(--surface); display: grid; place-content: center; text-align: center; }
@@ -53,41 +46,10 @@
   .tag.bad { background: var(--bad-bg); color: var(--bad-ink); } .tag.warn { background: var(--warn-bg); color: var(--warn-ink); }
   .note { margin: 6px 6px 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
   details { margin-top: 22px; } summary { min-height: 44px; display: flex; align-items: center; padding: 0 6px; font-size: 15px; color: var(--accent); list-style: none; } summary::-webkit-details-marker { display: none; }
-  main { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
-  .next { margin-top: 10px; padding: 12px 16px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; }
-  .next small { grid-column: 1; } .next .who { grid-column: 1; margin-top: 0; font-size: 17px; }
-  .next .when { grid-column: 2; grid-row: 1 / span 2; margin: 0; display: block; text-align: right; }
-  .next .days { font-size: 34px; } .next .date { display: block; margin-top: 2px; font-size: 13px; }
-  .sheet-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; border: 0; border-radius: 18px 18px 0 0; background: var(--surface); box-shadow: 0 -2px 16px rgba(0,0,0,.12);
+  main { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
     min-height: 68px; padding: 8px 16px calc(14px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
-  .sheet-bar i, .sheet-head i { width: 40px; height: 5px; border-radius: 3px; background: #c7c7cc; }
-  .sheet-bar small { font-size: 13px; font-weight: 500; color: var(--muted); }
-  .sheet-back { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.32); }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: 86vh; height: 86dvh; border-radius: 18px 18px 0 0; background: var(--bg);
     display: grid; grid-template-rows: auto 1fr; transform: translateY(105%); transition: transform 380ms cubic-bezier(0.32,0.72,0,1); }
-  .sheet.open { transform: none; }
-  .sheet-head { border: 0; background: none; padding: 8px 16px 6px; display: grid; grid-template-columns: 1fr auto; justify-items: start; align-items: center; gap: 6px 12px; min-height: 60px; }
-  .sheet-head i { grid-column: 1 / -1; justify-self: center; }
-  .sheet-head b { font-size: 18px; } .sheet-head span { color: var(--accent); font-size: 16px; }
-  .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px calc(24px + env(safe-area-inset-bottom)); }
-  .sheet-body .head:first-child { margin-top: 6px; }
-  @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
   /* カレンダー */
-  .cal-nav { margin: 12px 0 8px; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
-  .cal-nav b { font-size: 20px; }
-  .cal-nav button { width: 44px; height: 44px; border: 0; border-radius: 10px; background: var(--surface); color: var(--accent); font-size: 22px; line-height: 1; }
-  .cal-nav button:active { transform: scale(0.97); }
-  .cal { background: var(--surface); border-radius: 12px; padding: 8px 6px 10px; }
-  .cal-w, .cal-d { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
-  .cal-w span { font-size: 12px; color: var(--muted); padding: 4px 0; }
-  .cal-w span:first-child { color: #c5221a; } .cal-w span:last-child { color: #1d52b8; }
-  .cal-d > * { min-height: clamp(52px, 9.4vh, 84px); display: grid; align-content: start; justify-items: center; gap: 2px; padding-top: 6px; border: 0; background: none; font-size: 15px; border-radius: 10px; }
-  .cal-d .has { font-weight: 700; }
-  .cal-d .has i { min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; font-size: 14px !important; line-height: 26px !important; background: var(--accent); color: #fff; font-style: normal; font-size: 12px; line-height: 20px; }
-  .cal-d .has.late i { background: var(--bad-ink); }
-  .cal-d .on { background: #e8f1ff; }
-  .cal-d .today { box-shadow: inset 0 0 0 1.5px var(--ink); }
-  .cal-d .off { color: #c1c1c6; }
   [hidden] { display: none !important; }
   .joutai { min-height: 0; }
   .joutai p { margin: 0; padding: 28px 16px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.7; }
@@ -109,18 +71,11 @@
   <div id="joutai" class="joutai" role="status" aria-live="polite"></div>
   <div id="out"></div>
 </main>
-<button type="button" class="sheet-bar" id="sheetBar" aria-expanded="false"><i></i><span id="sheetBarText"></span></button>
-<div class="sheet-back" id="sheetBack" hidden></div>
-<section class="sheet" id="sheet" role="dialog" aria-label="一覧" aria-hidden="true">
-  <button type="button" class="sheet-head" id="sheetHead"><i></i><b id="sheetTitle"></b><span>閉じる</span></button>
-  <div class="sheet-body" id="sheetBody"></div>
-</section>
 <script>
 let DATA = [];
 const TODAY = new Date(); TODAY.setHours(0,0,0,0);
 const $ = function (id) { return document.getElementById(id); };
-let co = '', kind = 'all', view = 'cal', calY = null, calM = null, calDay = 0;
-try { view = localStorage.getItem('sharyo-shaken-view') || 'cal'; } catch (e) {}
+let co = '', kind = 'all';
 try { co = localStorage.getItem('sharyo-company') || ''; } catch (e) {}
 let COS = [];
 function setData(list) {
@@ -144,18 +99,13 @@ function row(d, tag) {
   return '<a class="row" href="../?car=' + encodeURIComponent(d.car) + '"><div><div class="nm">' + esc(v.name) + (tag || '') + '</div><div class="sub num">' + esc(v.no ? v.no + '　' : '') + word + '</div></div><div>' + right + '</div></a>';
 }
 function draw() {
-  seg($('segCo'), COS.map(function (c) { return { key: c, label: c }; }), co, function (k) { co = k; calY = null; calDay = 0; try { localStorage.setItem('sharyo-company', k); } catch (e) {} draw(); });
-  seg($('segKind'), [{ key: 'all', label: 'すべて' }, { key: '車両', label: '車両' }, { key: '重機', label: '重機' }], kind, function (k) { kind = k; calY = null; calDay = 0; draw(); });
+  seg($('segCo'), COS.map(function (c) { return { key: c, label: c }; }), co, function (k) { co = k; try { localStorage.setItem('sharyo-company', k); } catch (e) {} draw(); });
+  seg($('segKind'), [{ key: 'all', label: 'すべて' }, { key: '車両', label: '車両' }, { key: '重機', label: '重機' }], kind, function (k) { kind = k; draw(); });
   const list = DATA.filter(function (d) { return d.co === co && (kind === 'all' || d.kind === kind); }).map(function (d) { return Object.assign({ nd: pd(d.next) }, d); });
   const late = list.filter(function (d) { return d.nd && days(d.nd) < 0; }).sort(function (a, b) { return a.nd - b.nd; });
   const coming = list.filter(function (d) { return d.nd && days(d.nd) >= 0; }).sort(function (a, b) { return a.nd - b.nd; });
   const none = list.filter(function (d) { return !d.nd; });
   let h = '';
-  if (coming.length) {
-    const f = coming[0], v = split(f.car), n = days(f.nd);
-    h += '<a class="next" href="../?car=' + encodeURIComponent(f.car) + '"><small>次に来るのは</small><div class="who">' + esc(v.name) + '<span class="num" style="font-weight:500;font-size:15px;opacity:.7">　' + esc(v.no) + '</span></div><div class="when"><span class="days num">' + (n === 0 ? '今日' : n + '<em>日後</em>') + '</span><span class="date num">' + fmt(f.nd) + '　' + (f.kind === '重機' ? '特定自主検査' : '車検') + '</span></div></a>';
-  }
-  const top = h; h = '';
   // これから12か月の帯
   const ms = [];
   for (let i = 0; i < 12; i++) { const d = new Date(TODAY.getFullYear(), TODAY.getMonth() + i, 1); ms.push({ y: d.getFullYear(), m: d.getMonth(), n: 0 }); }
@@ -183,55 +133,16 @@ function draw() {
   if (cur) h += '</div>';
   if (!late.length && !coming.length) h += '<div class="group" style="margin-top:14px"><div class="empty">日付の入った車が、まだありません。</div></div>';
   if (none.length) h += '<details><summary>日付が入っていない ' + none.length + '台を見る</summary><div class="group">' + none.map(function (d) { return row(d); }).join('') + '</div><p class="note">台帳の車ごとのシートに「次回」の日付を入れると、ここに並びます。</p></details>';
-  $('out').innerHTML = top + calHtml(list, coming, none);
-  calBind();
-  // 下から出る一覧：日を押していればその日の車、押していなければ全部
-  const dayCars = calDay ? list.filter(function (d) { return d.nd && d.nd.getFullYear() === calY && d.nd.getMonth() === calM && d.nd.getDate() === calDay; }) : null;
-  $('sheetTitle').textContent = dayCars ? (calM + 1) + '月' + calDay + '日　' + dayCars.length + '台' : '一覧';
-  $('sheetBody').innerHTML = dayCars ? '<div class="group" style="margin-top:6px">' + dayCars.map(function (d) { return row(d); }).join('') + '</div>' : h;
-  $('sheetBarText').innerHTML = '一覧を開く' + '<small class="num">' + (late.length ? '　過ぎている ' + late.length + '台' : '') + (coming.length ? '　これから ' + coming.length + '台' : '') + '</small>';
+  $('out').innerHTML = h;   // 「次に来るのは」の帯は出さない（同日・表だけがきれいに出ればよい）
   document.querySelectorAll('.months button[data-k]').forEach(function (b) { b.onclick = function () { const t = document.getElementById(b.dataset.k); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
 }
-function calHtml(list, coming, none) {
-  const dated = list.filter(function (d) { return d.nd; });
-  if (calY === null) { const f = coming[0] ? coming[0].nd : TODAY; calY = f.getFullYear(); calM = f.getMonth(); }
-  const first = new Date(calY, calM, 1), last = new Date(calY, calM + 1, 0).getDate();
-  const inMonth = dated.filter(function (d) { return d.nd.getFullYear() === calY && d.nd.getMonth() === calM; }).sort(function (a, b) { return a.nd - b.nd; });
-  let h = '<div class="cal-nav"><button type="button" id="calPrev" aria-label="前の月">‹</button><b class="num">' + calY + '年' + (calM + 1) + '月</b><button type="button" id="calNext" aria-label="次の月">›</button></div>';
-  h += '<div class="cal"><div class="cal-w"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div><div class="cal-d">';
-  for (let i = 0; i < first.getDay(); i++) h += '<span></span>';
-  for (let d = 1; d <= last; d++) {
-    const n = inMonth.filter(function (x) { return x.nd.getDate() === d; }).length;
-    const dt = new Date(calY, calM, d), isToday = dt.getTime() === TODAY.getTime();
-    if (n) h += '<button type="button" class="num has' + (dt < TODAY ? ' late' : '') + (calDay === d ? ' on' : '') + (isToday ? ' today' : '') + '" data-d="' + d + '" aria-label="' + (calM + 1) + '月' + d + '日 ' + n + '台">' + d + '<i>' + n + '</i></button>';
-    else h += '<span class="num' + (isToday ? ' today' : '') + '">' + d + '</span>';
-  }
-  h += '</div></div>';
-  return h;
-}
-function calBind() {
-  $('calPrev').onclick = function () { calM--; if (calM < 0) { calM = 11; calY--; } calDay = 0; draw(); };
-  $('calNext').onclick = function () { calM++; if (calM > 11) { calM = 0; calY++; } calDay = 0; draw(); };
-  document.querySelectorAll('.cal-d button').forEach(function (b) { b.onclick = function () { calDay = Number(b.dataset.d); draw(); sheetOpen(true); }; });
-}
-function sheetOpen(on) {
-  $('sheet').classList.toggle('open', on); $('sheet').setAttribute('aria-hidden', !on);
-  $('sheetBack').hidden = !on; $('sheetBar').setAttribute('aria-expanded', on);
-  document.body.style.overflow = on ? 'hidden' : '';
-  if (on) $('sheetBody').scrollTop = 0;
-  else if (calDay || minaoshi) { calDay = 0; minaoshi = false; draw(); }
-}
-$('sheetBar').onclick = function () { calDay = 0; draw(); sheetOpen(true); };
-$('sheetHead').onclick = function () { sheetOpen(false); };
-$('sheetBack').onclick = function () { sheetOpen(false); };
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape') sheetOpen(false); });
 
 // ---- 台帳（受付）から読む ----
 // なぜ控えるか：44台ぶんの台帳を読むのに数秒かかる。前に見た分を先に出して、後ろで新しい分に差し替える
 const GAS_URL = "https://script.google.com/macros/s/AKfycbxOCvDOouxKAzfA1BcdKjC8TzYrL7RHMIHNndg8CrPbA5eBHXA46l3KBK-YPkphXuY/exec";
 const HIKAE_KEY = 'sharyo-shaken-v1';
 function hm(t) { const d = new Date(t); return isNaN(d) ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
-function show(on) { ['segCo', 'segKind', 'out', 'sheetBar'].forEach(function (id) { $(id).hidden = !on; }); }
+function show(on) { ['segCo', 'segKind', 'out'].forEach(function (id) { $(id).hidden = !on; }); }
 function joutai(html) { $('joutai').innerHTML = html || ''; }
 function yomu() {
   let hikae = null;
@@ -247,8 +158,7 @@ function yomu() {
       try { localStorage.setItem(HIKAE_KEY, JSON.stringify({ t: Date.now(), list: list })); } catch (e) {}
       if (!list.length) { show(false); joutai('<p>台帳に車両が登録されていません。<br>車両管理台帳の「選択肢マスタ」を見てください。</p>'); return; }
       setData(list); show(true); joutai('');
-      // 一覧を開いて見ている最中は、手元の表を動かさない（閉じたときに新しい分で描き直す）
-      if ($('sheet').classList.contains('open')) { minaoshi = true; } else { draw(); }
+      draw();
     })
     .catch(function () {
       if (has) { joutai('<p class="small">電波が弱く、新しい分を読めませんでした（' + hm(hikae.t) + ' の控えを出しています）</p>'); return; }
@@ -257,7 +167,6 @@ function yomu() {
       $('mouichido').onclick = yomu;
     });
 }
-let minaoshi = false;
 yomu();
 </script>
 </body>
