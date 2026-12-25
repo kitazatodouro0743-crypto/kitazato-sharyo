@@ -760,6 +760,12 @@
       b.onclick = function () { openPhoto(i); };
       g.appendChild(b);
     });
+    if (photoWant) {
+      const w = photoWant; photoWant = null;
+      for (let i = 0; i < photoList.length; i++) {
+        if (photoList[i].date === w.date && photoList[i].type === w.type) { openPhoto(i); break; }
+      }
+    }
   }
   function openPhoto(i) {
     if (!photoList || !photoList.length) return;
@@ -778,6 +784,13 @@
     }).catch(function () {});
   }
   function closePhoto() { $('pview').hidden = true; }
+  // 記録の「写真を見る」から来たとき：写真の並びへ切り替え、その記録の1枚目を大きく出す
+  let photoWant = null;
+  function miruPhoto(btn) {
+    photoWant = { date: btn.dataset.pd, type: btn.dataset.pt };
+    setTypeFilter('photo');
+    window.scrollTo(0, Math.max(0, $('filter').getBoundingClientRect().top + window.scrollY - 60));
+  }
   document.addEventListener('keydown', function (e) {
     if ($('pview').hidden) return;
     if (e.key === 'Escape') closePhoto();
@@ -857,7 +870,8 @@
 
     let links = '';
     if (r.type === 'inspection' && r.items && r.items.length) links += '<button type="button" aria-expanded="false" onclick="toggleDetail(this)">点検の内容を見る</button>';
-    if (r.photoUrl) links += '<a href="' + esc(r.photoUrl) + '" target="_blank" rel="noopener">写真を見る</a>';
+    // 写真はドライブへ飛ばさず、この画面の「写真」で開く（ドライブは会社の名義でログインした人しか開けない）
+    if (r.photoUrl) links += '<button type="button" data-pd="' + esc(r.date || '') + '" data-pt="' + esc(r.type || '') + '" onclick="miruPhoto(this)">写真を見る</button>';
     if (links) html += '<div class="rec-links">' + links + '</div>';
 
     if (r.type === 'inspection' && r.items && r.items.length) {
